@@ -1,0 +1,55 @@
+<mvc:View
+	controllerName="au.gov.defence.roman.zfss.appr.controller.Multi"
+	xmlns:mvc="sap.ui.core.mvc"
+	xmlns="sap.m"
+	xmlns:uxap="sap.uxap"
+	xmlns:layout="sap.ui.layout" 
+	xmlns:core="sap.ui.core">
+	
+	<uxap:ObjectPageLayout id="opLayout" useIconTabBar="true" navigate="onTabNavigate" >
+		<uxap:headerTitle>
+			<uxap:ObjectPageHeader id="_IDEGen_objectpageheader0"
+				objectTitle="{ path: 'detailView>/approvalMode' , formatter: '.formatter.headerTitle' }"
+				objectSubtitle="{ path: 'detailView>/approvalMode', formatter: '.formatter.headerSubTitle' }">
+			</uxap:ObjectPageHeader>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<layout:VerticalLayout id="_IDEGen_verticallayout0">
+				<ObjectStatus id="_IDEGen_objectstatus0" title="{i18n>requestIDLabel}" text="{detailView>/RequestID}"/>
+				<ObjectStatus id="_IDEGen_objectstatus1" title="{i18n>lastUpdatedLabel}" text="{LastUpdated}" state="None"/>
+			</layout:VerticalLayout>
+			<layout:VerticalLayout id="_IDEGen_verticallayout1">
+				<ObjectStatus id="_IDEGen_objectstatus2" title="{i18n>statusLabel}" text="{StatusText}" state="Warning"/>
+				<ObjectStatus id="_IDEGen_objectstatus3" title="{Status2Title}" text="{Status2Text}" state="None"/>
+			</layout:VerticalLayout>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection id="opLayoutPay">
+				<uxap:subSections>
+					<uxap:ObjectPageSubSection id="_IDEGen_objectpagesubsection0" title="{i18n>paymentDetailsTitle}">
+						<uxap:blocks>
+							<core:Fragment fragmentName="au.gov.defence.roman.zfss.multi.view.DetailPayment" type="XML" />
+						</uxap:blocks>
+					</uxap:ObjectPageSubSection>
+				</uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="opLayoutAtt" title="{i18n>attachmentsTitle}">
+				<uxap:subSections>
+					<uxap:ObjectPageSubSection id="opLayoutAtt1">
+						<uxap:blocks>
+							
+						</uxap:blocks>
+					</uxap:ObjectPageSubSection>
+				</uxap:subSections>
+			</uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="opLayoutDoc" visible="{detailView>/posted}">
+				<uxap:subSections>
+					<uxap:ObjectPageSubSection id="_IDEGen_objectpagesubsection2" title="{i18n>documentsTitle}">
+						<uxap:blocks>								
+						</uxap:blocks>
+					</uxap:ObjectPageSubSection>
+				</uxap:subSections>
+			</uxap:ObjectPageSection>				
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+</mvc:View>

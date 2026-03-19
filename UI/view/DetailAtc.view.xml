@@ -1,0 +1,30 @@
+<mvc:View controllerName="au.gov.defence.roman.zfss.appr.controller.DetailAtc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  xmlns:mvc="sap.ui.core.mvc"
+  class="sapUiSizeCompact" height="100%">
+  <Page id="idReimbPage" title="{i18n>atcApprPageTitle}" showFooter="{= ${disableModel>/AtcDisableFlag} !== true &amp;&amp; ${apprModel>/ReadyForApproval} === true }"
+    floatingFooter="true" busy="{viewModel>/busy}" busyIndicatorDelay="{viewModel>/delay}"
+    class="sapUiSizeCompact">
+    <headerContent>
+      <core:Fragment fragmentName="au.gov.defence.roman.zfss.appr.view.headerContent" type="XML" />
+    </headerContent>
+    <content>
+      <mvc:XMLView id="CreateView" viewName="au.gov.defence.roman.zfss.atc.view.RequestContent"></mvc:XMLView>
+    </content>
+    <footer>
+      <OverflowToolbar>
+        <Button id="messagesButton" icon="{viewModel>/messageButtonIcon}"
+          enabled="true" text="{=${message>/}.length === 0 ? '' : ${message>/}.length}"
+          type="{viewModel>/messageButtonType}" visible="{viewModel>/editMode}"
+          press=".onMessagePopoverPress">
+        </Button>
+        <ToolbarSpacer />
+        <Button type="Accept" text="{i18n>approveBtnText}" tooltip="{i18n>approveBtnTooltip}"
+          press=".onApprove" enabled="{apprModel>/ReadyForApproval}" />
+        <Button type="Reject" text="{i18n>rejectBtnText}" tooltip="{i18n>rejectBtnTooltip}"
+          press="onReject" enabled="{apprModel>/ReadyForApproval}" />
+      </OverflowToolbar>
+    </footer>
+  </Page>
+</mvc:View>

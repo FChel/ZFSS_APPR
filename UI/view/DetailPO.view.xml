@@ -1,0 +1,61 @@
+<mvc:View
+  controllerName="au.gov.defence.roman.zfss.appr.controller.DetailPO"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:semantic="sap.f.semantic"
+  xmlns:core="sap.ui.core"
+  height="100%">
+
+  <Page
+    id="idOAPage"
+    title="{detailOAModel>/oaPageTitle}"
+    showFooter="{= ${disableModel>/DisableFlag} !== true &amp;&amp; !${oDataModel>/IsApproved}}"
+    floatingFooter="true"
+    busy="{detailOAModel>/busy}"
+    busyIndicatorDelay="{detailOAModel>/delay}"
+    class="sapUiSizeCompact" >
+
+    <headerContent>
+      <core:Fragment fragmentName="au.gov.defence.roman.zfss.appr.view.headerContent" type="XML" />
+    </headerContent>
+
+    <content class="sapUiNoContentPadding">
+
+      <ObjectHeader
+        id="objectHeader"
+        title="{i18n>oaHeaderTitlePrefix} {oDataModelOA>/PONumber} {ApprovalId}"
+    number="{parts: [{path: 'viewModel>/totalInc'}, {path:'oDataModelOA>/Currency'}], type:'sap.ui.model.type.Currency', formatOptions:{showMeasure: false}}"
+    numberUnit="{oDataModelOA>/Currency}" responsive="true"
+        class="sapUiSizeCompact zTinyPadding rightTextAlignStatus">
+        <attributes>
+          <ObjectAttribute active="true" title="{i18n>poOutlineAgreement}" text="{oDataModelOA>/ContractNumber}"
+            visible="{path: 'oDataModelOA>/ContractNumber', formatter: '.sspFormatter.isNotEmpty'}" press=".onOaDisplay" />
+          <ObjectAttribute title="{i18n>poOutlineAgreementTotal}" visible="{path: 'oDataModelOA>/ContractNumber', formatter: '.sspFormatter.isNotEmpty'}"
+            text="{parts: [{path: 'ContractModel>/TotalValue'}, {path:'oDataModelOA>/Currency'}], type:'sap.ui.model.type.Currency', formatOptions:{showMeasure: true}}" />
+          <ObjectAttribute active="true" text="{i18n>btn.displayPRF}" tooltip="{i18n>btn.displayPRF.tooltip}" press="onPrfDisplay"
+            visible="{= ${oDataModelOA>/PRFURLDisplay} !== undefined &amp;&amp; ${oDataModelOA>/PRFURLDisplay}.length > 0 }" />
+        </attributes>
+        <statuses>
+          <ObjectStatus title="{i18n>oaStatusTitle}"
+            text="{
+              parts: [{path: 'oDataModel>/IsApproved'}, {path: 'oDataModel>/ReadyForApproval'}, {path: 'oDataModel>/IsRejected'}],
+              formatter:'.formatter.approvalText'
+            }"
+            state="{
+              parts: [{path: 'oDataModel>/IsApproved'}, {path: 'oDataModel>/ReadyForApproval'}, {path: 'oDataModel>/IsRejected'}],
+              formatter:'.formatter.approvalState'
+            }" />
+        </statuses>
+      </ObjectHeader>
+
+      <mvc:XMLView id="CreateView" viewName="fss.ssp.view.POContent"></mvc:XMLView>
+
+    </content>
+
+    <footer>
+      <core:Fragment fragmentName="au.gov.defence.roman.zfss.appr.view.footerContent" type="XML" />
+    </footer>
+
+  </Page>
+
+</mvc:View>

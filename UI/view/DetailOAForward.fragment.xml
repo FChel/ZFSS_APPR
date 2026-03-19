@@ -1,0 +1,35 @@
+<core:FragmentDefinition
+  class="sapUiSizeCompact"
+  xmlns="sap.m"
+  xmlns:form="sap.ui.layout.form"
+  xmlns:core="sap.ui.core">
+    <Dialog title="{i18n>oaForwardTitle}"
+    type="Message"
+    state="Warning"
+    resizable="true"
+    draggable="true"
+    afterOpen="onAfterOpenForwardDialog"
+    stretch="{= !!${device>/system/phone}}">
+    <content>
+      <form:SimpleForm editable="true" class="editableForm">
+        <Label text="{i18n>oaForwardText}"/>
+        <form:content>
+          <Label wrapping="true" text="{i18n>DelegateID}" tooltip="{i18n>DelegateIDTooltip}"/>
+          <Input id="delegateIDInput1" required="true" value="{parts: [{path: 'viewModel>/vhDisplay/DelegateEIDAppr'}, {path: 'viewModel>/vhDisplay/DelegateNameAppr'}], formatter: '.sspFormatter.valueHelpDisplay'}"
+               showValueHelp="true" valueHelpRequest="onValueHelpRequest" change="onSearchHelpValueChange"
+               fieldGroupIds="CreateContractVH">
+            <customData>
+              <core:CustomData key="dialogName" value="createDelegateApprDlg"/>
+            </customData>
+          </Input>
+          <Label text="Reason" labelFor="reasonText"/>
+          <TextArea id="reasonText" value="{oDataModel>/Reason}" required="true" width="100%" placeholder="{i18n>oaForwardReasonPlaceholder}" maxLength="80" />
+        </form:content>
+      </form:SimpleForm>
+    </content>
+    <buttons>
+      <Button text="{i18n>oaForwardButtonText}" type="Emphasized" press="onForward"/>
+      <Button text="{i18n>oaForwardCloseButtonText}" press="onCloseForwardDialog"/>
+    </buttons>
+  </Dialog>
+</core:FragmentDefinition>

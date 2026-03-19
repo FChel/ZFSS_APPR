@@ -1,0 +1,9 @@
+
+.zUiContentTinyPadding div[class*='sapMOHRBg']:last-of-type{
+	padding-top: 0.2rem;
+	padding-bottom: 0.6rem;
+}
+
+.zUiContentTinyPadding .sapMOHRStates{
+	padding-top: 0.4rem;
+}

@@ -1,0 +1,17 @@
+<core:FragmentDefinition
+	xmlns:l="sap.ui.layout"
+	xmlns:f="sap.ui.layout.form"
+	xmlns:core="sap.ui.core"
+	xmlns="sap.m">
+	<OverflowToolbar tooltip="{path: 'oDataModel>/ReadyForApproval', formatter: '.formatter.readyforApprovalText'}">
+		<Button text="{i18n>btn.displayPRF}" tooltip="{i18n>btn.displayPRF.tooltip}" press="onPrfDisplay" 
+			type="Ghost" visible="{= ${PRFURLDisplay} !== undefined &amp;&amp; ${PRFURLDisplay}.length > 0 }" />				
+        <ToolbarSpacer/>
+        <Text text="{userModel>/UserId}" tooltip="{userModel>/FullName}"/>
+        <ToolbarSpacer/>
+		<Button type="Accept" text="{i18n>oaApproveDelegateBtn}" tooltip="{i18n>oaApproveDelegateBtn.tooltip}" press=".onApprove(true)" visible="true" enabled="{oDataModel>/ReadyForApproval}"/>
+		<Button type="Accept" text="{i18n>oaApproveDAOBtn}" tooltip="{i18n>oaApproveDAOBtn.tooltip}" press=".onApprove(false)" visible="false" enabled="{oDataModel>/ReadyForApproval}"/>
+		<Button type="Ghost" text="{i18n>oaForwardBtn}" tooltip="{i18n>oaForwardBtn.tooltip}" press=".onOpenForwardDialog" enabled="{oDataModel>/ReadyForApproval}"/>
+		<Button type="Reject" text="{i18n>oaRejectBtn}" tooltip="{i18n>oaRejectBtn.tooltip}" press=".onReject" enabled="{oDataModel>/ReadyForApproval}"/>
+	</OverflowToolbar>
+</core:FragmentDefinition>

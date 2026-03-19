@@ -1,0 +1,341 @@
+{
+	"_version": "1.12.0",
+	"sap.app": {
+		"id": "au.gov.defence.roman.zfss.appr",
+		"type": "application",
+		"i18n": "i18n/i18n.properties",
+		"title": "{{appTitle}}",
+		"description": "{{appDescription}}",
+		"applicationVersion": {
+			"version": "1.0.0"
+		},
+		"dataSources": {
+			"mainService": {
+				"uri": "/sap/opu/odata/sap/ZEDM_FSS_APPR_SRV",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0"
+				}
+			},
+			"fssService": {
+				"uri": "/sap/opu/odata/sap/ZEDM_FSS_SRV",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0"
+				}
+			},
+			"sspService": {
+				"uri": "/sap/opu/odata/sap/ZEDM_MFP_SRV",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0"
+				}
+			},
+			"diapService": {
+				"uri": "/sap/opu/odata/sap/ZEDM_FSS_DIAP_SRV",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0"
+				}
+			},
+			"dtmoService": {
+				"uri": "/sap/opu/odata/sap/ZEDM_FSS_DTMO_SRV",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0"
+				}
+			},
+			"atcService": {
+				"uri": "/sap/opu/odata/sap/ZEDM_FSS_ATC_SRV",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0"
+				}
+			},
+			"SearchHelp": {
+				"uri": "/sap/opu/odata/sap/ZEDM_SEARCHHELP_SRV",
+				"type": "OData",
+				"settings": {
+					"odataVersion": "2.0"
+				}
+			},
+			"vhConfig": {
+				"uri": "/sap/bc/ui5_ui5/sap/zfss_ssp/model/valueHelpConfig.json",
+				"type": "JSON"
+			}
+		}
+	},
+	"sap.ui": {
+		"technology": "UI5",
+		"icons": {
+			"icon": "sap-icon://detail-view",
+			"favIcon": "",
+			"phone": "",
+			"phone@2": "",
+			"tablet": "",
+			"tablet@2": ""
+		},
+		"deviceTypes": {
+			"desktop": true,
+			"tablet": true,
+			"phone": true
+		}
+	},
+	"sap.ui5": {
+		"rootView": {
+			"viewName": "au.gov.defence.roman.zfss.appr.view.App",
+			"type": "XML",
+			"async": true,
+			"id": "app"
+		},
+		"dependencies": {
+			"minUI5Version": "1.61.2",
+			"libs": {
+				"sap.ui.core": {},
+				"sap.m": {},
+				"sap.f": {}
+			}
+		},
+		"resources": {
+			"css": [
+				{
+					"uri": "css/style.css"
+				}
+			]
+		},
+		"contentDensities": {
+			"compact": true,
+			"cozy": true
+		},
+		"services": {
+			"ShellUIService": {
+				"factoryName": "sap.ushell.ui5service.ShellUIService"
+			}
+		},
+		"models": {
+			"i18n": {
+				"type": "sap.ui.model.resource.ResourceModel",
+				"settings": {
+					"bundleName": "au.gov.defence.roman.zfss.appr.i18n.i18n"
+				}
+			},
+			"": {
+				"dataSource": "mainService",
+				"preload": true,
+				"settings": {
+					"useBatch": false,
+					"defaultCountMode": "Inline",
+					"defaultBindingMode": "TwoWay"
+				}
+			},
+			"fss": {
+				"dataSource": "fssService",
+				"preload": true,
+				"settings": {
+					"useBatch": false,
+					"defaultCountMode": "Inline"
+				}
+			},
+			"ssp": {
+				"dataSource": "sspService",
+				"preload": true,
+				"settings": {
+					"useBatch": false,
+					"defaultCountMode": "Inline"
+				}
+			},
+			"diap": {
+				"dataSource": "diapService",
+				"preload": true,
+				"settings": {
+					"useBatch": false,
+					"defaultCountMode": "Inline"
+				}
+			},
+			"dtmo": {
+				"dataSource": "dtmoService",
+				"preload": true,
+				"settings": {
+					"useBatch": false,
+					"defaultCountMode": "Inline"
+				}
+			},
+			"atc": {
+				"dataSource": "atcService",
+				"preload": true,
+				"settings": {
+					"useBatch": false,
+					"defaultCountMode": "Inline"
+				}
+			},
+			"dtmoSearchHelpModel": {
+				"dataSource": "dtmoService",
+				"preload": true,
+				"settings": {
+					"useBatch": false,
+					"defaultCountMode": "Inline"
+				}
+			},
+			"searchHelpModel": {
+				"dataSource": "SearchHelp",
+				"preload": true,
+				"settings": {
+					"useBatch": false,
+					"defaultCountMode": "Inline"
+				}
+			},
+			"vhConfigModel": {
+				"type": "sap.ui.model.json.JSONModel",
+				"dataSource": "vhConfig",
+				"preload": true
+			}
+		},
+		"routing": {
+			"config": {
+				"routerClass": "sap.f.routing.Router",
+				"viewType": "XML",
+				"viewPath": "au.gov.defence.roman.zfss.appr.view",
+				"controlId": "layout",
+				"controlAggregation": "beginColumnPages",
+				"bypassed": {
+					"target": "notFound"
+				},
+				"async": true
+			},
+			"routes": [
+				{
+					"pattern": "",
+					"name": "master",
+					"target": "master"
+				},
+				{
+					"pattern": "BulkRequest/{reqNum}",
+					"name": "bulk",
+					"target": "master"
+				},
+				{
+					"pattern": "Reimb/{apprType}/{apprId}",
+					"name": "object_1000",
+					"target": [
+						"master",
+						"object_reimb"
+					]
+				},
+				{
+					"pattern": "Multi/{apprType}/{apprId}",
+					"name": "object_1100",
+					"target": [
+						"master",
+						"object_multi"
+					]
+				},
+				{
+					"pattern": "OA/{apprType}/{apprId}",
+					"name": "object_2000",
+					"target": [
+						"master",
+						"object_oa"
+					]
+				},
+				{
+					"pattern": "PO/{apprType}/{apprId}",
+					"name": "object_2100",
+					"target": [
+						"master",
+						"object_po"
+					]
+				},
+				{
+					"pattern": "pay/{apprType}/{apprId}",
+					"name": "object_4000",
+					"target": [
+						"master",
+						"object_pay"
+					]
+				},
+				{
+					"pattern": "atc/{apprType}/{apprId}",
+					"name": "object_4500",
+					"target": [
+						"master",
+						"object_atc"
+					]
+				},
+				{
+					"pattern": "dtmo/{apprType}/{apprId}",
+					"name": "object_4100",
+					"target": [
+						"master",
+						"object_dtmo"
+					]
+				}
+			],
+			"targets": {
+				"master": {
+					"viewName": "Master",
+					"viewLevel": 1,
+					"viewId": "master"
+				},
+				"object_reimb": {
+					"viewName": "DetailReimb",
+					"viewId": "detailReimb",
+					"viewLevel": 1,
+					"controlAggregation": "midColumnPages"
+				},
+				"object_multi": {
+					"viewName": "DetailReimb",
+					"viewId": "detailMulti",
+					"viewLevel": 1,
+					"controlAggregation": "midColumnPages"
+				},
+				"object_oa": {
+					"viewName": "DetailOA",
+					"viewId": "detailOA",
+					"viewLevel": 1,
+					"controlAggregation": "midColumnPages"
+				},
+				"object_po": {
+					"viewName": "DetailPO",
+					"viewId": "detailPO",
+					"viewLevel": 1,
+					"controlAggregation": "midColumnPages"
+				},
+				"object_pay": {
+					"viewName": "DetailPay",
+					"viewId": "detailPay",
+					"viewLevel": 1,
+					"controlAggregation": "midColumnPages"
+				},
+				"object_atc": {
+					"viewName": "DetailAtc",
+					"viewId": "detailAtc",
+					"viewLevel": 1,
+					"controlAggregation": "midColumnPages"
+				},
+				"object_dtmo": {
+					"viewName": "DetailDtmo",
+					"viewId": "detailDtmo",
+					"viewLevel": 1,
+					"controlAggregation": "midColumnPages"
+				},
+				"detailObjectNotFound": {
+					"viewName": "DetailObjectNotFound",
+					"viewId": "detailObjectNotFound",
+					"controlAggregation": "midColumnPages"
+				},
+				"notFound": {
+					"viewName": "NotFound",
+					"viewId": "notFound"
+				},
+				"DetailAtc": {
+					"viewType": "XML",
+					"viewName": "DetailAtc"
+				},
+				"DetailsAtc": {
+					"viewType": "XML",
+					"viewName": "DetailsAtc"
+				}
+			}
+		}
+	}
+}

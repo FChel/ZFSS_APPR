@@ -1,0 +1,13 @@
+<core:FragmentDefinition
+	xmlns:l="sap.ui.layout"
+	xmlns:f="sap.ui.layout.form"
+	xmlns:core="sap.ui.core"
+	xmlns="sap.m">
+	<Button id="msButton"
+			visible="{= !${device>/system/phone} &amp;&amp; !${appView>/actionButtonsInfo/midColumn/fullScreen}}" 
+			icon="sap-icon://full-screen" press=".toggleFullScreen" tooltip="Full Screen"/>
+	<Button id="fsButton"
+			visible="{= !${device>/system/phone} &amp;&amp; ${appView>/actionButtonsInfo/midColumn/fullScreen}}" 
+			icon="sap-icon://exit-full-screen" press=".toggleFullScreen" tooltip="Exit Full Screen Mode"/>
+	<Button id="closeButton" icon="sap-icon://decline" press=".onCloseDetailPress" tooltip="Close"/>
+</core:FragmentDefinition>

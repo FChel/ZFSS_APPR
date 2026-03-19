@@ -1,0 +1,74 @@
+<core:FragmentDefinition
+	xmlns="sap.m"
+	xmlns:core="sap.ui.core">
+	<Popover
+		showHeader="false"
+		contentWidth="925px"
+		contentHeight="570px"
+		beforeOpen="onBeforeOpenPopover"
+		placement="HorizontalPreferredRight" >
+		<NavContainer id="venDocNavContainter">
+			<Page id="venDocPage" showHeader="false">			
+				<content>
+					<Table id="venDocTable"
+						alternateRowColors="false"
+						growing="true"
+						growingThreshold="10"
+						noDataText="None"					
+						items="{ path: 'venDocModel>/', templateShareable: false}">
+						<headerToolbar>
+							<Toolbar>
+								<content>
+									<Title text="Claim History" level="H2"/>
+									<ToolbarSpacer />
+									<Button id="btnClosePopover" icon="sap-icon://decline" press="onClosePopover" tooltip="Close" />					
+								</content>
+							</Toolbar>
+						</headerToolbar>
+						<columns>
+							<Column styleClass="cellBorder" width="7em">
+								<Text text="Date" />
+							</Column>
+							<Column styleClass="cellBorder" width="11em">
+								<Text text="Amount" />
+							</Column>
+							<Column styleClass="cellBorder" width="15em">
+								<Text text="Approver" />
+							</Column>
+							<Column styleClass="cellBorder" width="12em">
+								<Text text="Reference" />
+							</Column>
+							<Column styleClass="cellBorder" hAlign="Center" width="4em">
+								<Text text="Paid" />
+							</Column>							
+							<Column styleClass="cellBorder" >
+								<Text text="Document Number" />
+							</Column>
+						</columns>
+						<items>
+							<ColumnListItem>
+								<cells>
+									<Text text="{
+										path: 'venDocModel>PostingDate',
+										type: 'sap.ui.model.type.Date',
+										formatOptions: {pattern: 'dd/MM/yyyy'} }" />
+									<Text width="100%" textAlign="Right" text="{
+										parts: [
+											'venDocModel>Amount',
+											'venDocModel>Currency'
+										],
+										type: 'sap.ui.model.type.Currency',
+										formatOptions: {showMeasure: true} }" />
+									<Text text="{venDocModel>ApproverName}" />
+									<Text text="{venDocModel>ReferenceText}" />
+									<Checkbox selected="{venDocModel>Cleared}" editable="false" />
+									<Text text="{venDocModel>DocumentNo}, {venDocModel>CompCode}" />
+								</cells>
+							</ColumnListItem>
+						</items>
+					</Table>
+				</content>
+			</Page>
+		</NavContainer>
+	</Popover>
+</core:FragmentDefinition>

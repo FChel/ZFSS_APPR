@@ -1,0 +1,14 @@
+class ZCL_ZEDM_FSS_APPR_MPC_EXT definition
+  public
+  inheriting from ZCL_ZEDM_FSS_APPR_MPC
+  create public .
+
+public section.
+protected section.
+private section.
+ENDCLASS.
+
+
+
+CLASS ZCL_ZEDM_FSS_APPR_MPC_EXT IMPLEMENTATION.
+ENDCLASS.

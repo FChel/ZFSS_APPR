@@ -1,0 +1,26 @@
+<mvc:View
+  controllerName="au.gov.defence.roman.zfss.appr.controller.App"
+  displayBlock="true"
+  height="100%"
+  xmlns="sap.m"
+  xmlns:f="sap.f"
+  xmlns:mvc="sap.ui.core.mvc">
+  <Shell id="shell" 
+    appWidthLimited="{appView>/widthLimited}"
+    homeIcon="{
+            icon: 'images/logo.png',
+            favicon: 'images/logo.png',
+            precomposed: false
+          }">
+    <App
+      id="app"
+      busy="{appView>/busy}"
+      busyIndicatorDelay="0">
+      <f:FlexibleColumnLayout
+        id="layout"
+        layout="{appView>/layout}"
+        backgroundDesign="Translucent">
+      </f:FlexibleColumnLayout>
+    </App>
+  </Shell>
+</mvc:View>

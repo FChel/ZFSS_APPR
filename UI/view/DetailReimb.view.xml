@@ -1,0 +1,283 @@
+<mvc:View controllerName="au.gov.defence.roman.zfss.appr.controller.DetailReimb"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  xmlns:html="http://www.w3.org/1999/xhtml"
+  xmlns:f="sap.ui.layout.form"
+  class="sapUiSizeCompact"
+  height="100%">
+  <Page id="idReimbPage" showFooter="{= ${disableModel>/DisableFlag} !== true &amp;&amp; ${ApprovalMode} === true}" title="{i18n>reimbPageTitle}" floatingFooter="true" busy="{viewModel>/busy}"
+    busyIndicatorDelay="{viewModel>/delay}">
+    <headerContent>
+      <core:Fragment fragmentName="au.gov.defence.roman.zfss.appr.view.headerContent" type="XML"/>
+    </headerContent>
+    <content>
+      <ObjectHeader responsive="true" class="sapUiSizeCompact zUiContentTinyPadding" title="{i18n>multiHeaderTitlePrefix} {RequestID}"
+        number="{parts: [{path: 'TotalVal'}, {path:'Currency'}], type:'sap.ui.model.type.Currency', formatOptions:{showMeasure: false}}"
+        numberUnit="{Currency}">
+        <attributes>
+          <ObjectAttribute title="{Status2Title}" text=" {Status2Text}"/>
+        </attributes>
+        <statuses>
+          <ObjectStatus title="{i18n>multiStatusTitle}" text="{StatusText}"
+            state="{ parts: [{path: 'ApprovalMode'}, {path: 'StatusText'}, {path: 'ErrCode'}], formatter:'.formatter.reimbApprovalState' }"/>
+        </statuses>
+      </ObjectHeader>
+      <IconTabBar id="iconTabBar" select=".onTabSelect" class="sapUiSizeCompact sapUiNoMargin sapUiNoContentPadding" expandable="false">
+        <items>
+          <IconTabFilter icon="sap-icon://list" text="{i18n>detailsTabText}" tooltip="{i18n>detailsTabTooltip}" count="{viewModel>/detailsTabCount}"
+            iconColor="{viewModel>/detailsTabColour}" key="detailsTab">
+            <f:Form editable="true" visible="{= !${viewModel>/multiClaim}}">
+              <f:layout>
+                <f:ResponsiveGridLayout columnsXL="2" columnsL="2" columnsM="2" singleContainerFullSize="true"/>
+              </f:layout>
+              <f:formContainers>
+                <f:FormContainer>
+                  <f:formElements>
+                    <f:FormElement label="{i18n>employeeNameLabel}">
+                      <f:fields>
+                        <Input value="{EmpName}" editable="false"/>
+                      </f:fields>
+                    </f:FormElement>
+                    <f:FormElement label="{i18n>payeeNameLabel}">
+                      <f:fields>
+                        <Input value="{PayeeName}" editable="false"/>
+                      </f:fields>
+                    </f:FormElement>
+                  </f:formElements>
+                </f:FormContainer>
+                <f:FormContainer>
+                  <f:formElements>
+                    <f:FormElement label="{i18n>employeeIDLabel}">
+                      <f:fields>
+                        <Input value="{EmpPernr}" editable="false"/>
+                      </f:fields>
+                    </f:FormElement>
+                    <f:FormElement label="{i18n>payeeAddrLabel}">
+                      <f:fields>
+                        <Input value="{PayeeAddress}" editable="false"/>
+                      </f:fields>
+                    </f:FormElement>
+                  </f:formElements>
+                </f:FormContainer>
+              </f:formContainers>
+            </f:Form>
+            <Panel visible="{= !${viewModel>/multiClaim}}">
+              <html:div id="msgstrp0000" style="order:0;flex-grow:0;flex-shrink:1;flex-basis:auto;min-height:auto;min-width:auto"
+                class="sapMFlexBoxBGTransparent sapMFlexItem sapMFlexItemAlignAuto">
+                <html:div id="msgstrp1111" data-sap-ui-fastnavgroup="true"
+                  class="sapMMsgStrip sapMMsgStripWarning sapUiLargeMarginBegin sapUiSmallMarginEnd sapUiSmallMarginBottom" data-sap-ui-ms-closable="false"
+                  role="alert" aria-live="assertive">
+                  <html:span class="sapUiPseudoInvisibleText">Message Strip Warning</html:span>
+                  <html:div class="sapMMsgStripMessage">
+                    For changes or updates to ROMAN Vendor details, please complete the
+                    <html:a target="_blank" role="link" class="sapMLnk"
+                      href="https://formsportal.dpe.protected.mil.au/content/forms-portal/content/searchResult.html?search=AF033">AF033 Webform</html:a>. If you have general questions about your ROMAN Vendor record, please email the
+                    <html:a target="_top" role="link" class="sapMLnk" href="mailto:dfg.vendordataservices@defence.gov.au">ROMAN Vendor Cell</html:a>
+                    and include your Employee ID or ROMAN Vendor Number.
+                  </html:div>
+                </html:div>
+              </html:div>
+            </Panel>
+            <f:Form editable="true">
+              <f:layout>
+                <f:ResponsiveGridLayout columnsXL="2" columnsL="2" columnsM="2" singleContainerFullSize="true"/>
+              </f:layout>
+              <f:formContainers>
+                <f:FormContainer>
+                  <f:formElements>
+                    <f:FormElement>
+                      <f:label>
+                        <Label text="{i18n>paymentTypeLabel}" required="true"/>
+                      </f:label>
+                      <f:fields>
+                        <Select autoAdjustWidth="true" forceSelection="false" editable="{ReqOpen}" selectedKey="{PaymentType}"
+                          items="{ path: 'payTypeModel>/', templateShareable: false }">
+                          <core:Item key="{payTypeModel>PaymentType}" text="{payTypeModel>Description}"/>
+                        </Select>
+                      </f:fields>
+                    </f:FormElement>
+                    <f:FormElement visible="{= !${viewModel>/multiClaim}}">
+                      <f:label>
+                        <Label text="{i18n>paymentGroupLabel}" required="true"/>
+                      </f:label>
+                      <f:fields>
+                        <Select autoAdjustWidth="true" forceSelection="false" editable="{ReqOpen}"
+                          selectedKey="{path: 'PaymentGroupID', type: 'sap.ui.model.type.Integer'}" items="{ path: 'payGroupModel>/', templateShareable: false }">
+                          <core:Item key="{payGroupModel>PaymentGroupID}" text="{payGroupModel>Description}"/>
+                        </Select>
+                      </f:fields>
+                    </f:FormElement>
+                  </f:formElements>
+                </f:FormContainer>
+                <f:FormContainer>
+                  <f:formElements>
+                    <f:FormElement label="{i18n>refTextLabel}">
+                      <Input editable="{ReqOpen}" value="{ReferenceText}" maxLength="16"/>
+                    </f:FormElement>
+                    <f:FormElement label="{i18n>headerTextLabel}">
+                      <f:fields>
+                        <TextArea value="{HeaderText}" maxLength="25" width="100%" rows="3" editable="{ReqOpen}"/>
+                      </f:fields>
+                    </f:FormElement>
+                  </f:formElements>
+                </f:FormContainer>
+              </f:formContainers>
+            </f:Form>
+            <MessageStrip class="sapUiSmallMarginBeginEnd sapUiSmallMarginTopBottom" type="Information" text='{i18n>lineItemNoteLabel}'/>
+            <Table id="lineItemsList" items="{Items/results}" growing="false" mode="SingleSelectMaster" fixedLayout="true">
+              <headerToolbar>
+                <OverflowToolbar design="Transparent">
+                  <Title text="{i18n>itemsTableTitle}"/>
+                  <Text text="{ parts: [ 'viewModel>/lineCount'], formatter: '.formatter.lineCount' }" visible="{viewModel>/multiClaim}"/>
+                  <ToolbarSpacer/>
+                </OverflowToolbar>
+              </headerToolbar>
+              <columns>
+                <Column hAlign="Center" visible="{viewModel>/multiClaim}">
+                  <Label text="{i18n>empIDLabel}" textAlign="Center" required="true" wrapping="true"/>
+                </Column>
+                <Column hAlign="Center" visible="{viewModel>/multiClaim}">
+                  <Label text="{i18n>empNameLabel}" textAlign="Center" wrapping="true"/>
+                </Column>
+                <Column hAlign="Center" width="3em" visible="{viewModel>/multiClaim}">
+                  <Label text=""/>
+                </Column>
+                <Column hAlign="Center">
+                  <Label text="{i18n>costCentreLabel}" required="true" wrapping="true"/>
+                </Column>
+                <Column hAlign="Center">
+                  <Label text="{i18n>accountLabel}" textAlign="Center" required="true" wrapping="true"/>
+                </Column>
+                <Column hAlign="Center">
+                  <Label text="{i18n>wbsLabel}" textAlign="Center" wrapping="true"/>
+                </Column>
+                <Column hAlign="Center">
+                  <Label text="{i18n>fundLabel}" textAlign="Center" wrapping="true"/>
+                </Column>
+                <Column hAlign="Center">
+                  <Label text="{i18n>ioLabel}" textAlign="Center" wrapping="true"/>
+                </Column>
+                <Column hAlign="Center">
+                  <Label text="{i18n>itemTextLabel}" textAlign="Center" wrapping="true"/>
+                </Column>
+                <Column hAlign="End">
+                  <Label text="{i18n>amountLabel}" textAlign="Right" required="true" wrapping="true"/>
+                  <footer>
+                    <Text text="{ parts: [ 'viewModel>/lineTotal', 'Currency' ], type: 'sap.ui.model.type.Currency', formatOptions: { showMeasure: false }}"></Text>
+                  </footer>
+                </Column>
+                <Column hAlign="Center">
+                  <Label text="{i18n>taxCodeLabel}" required="true" wrapping="true"/>
+                </Column>
+              </columns>
+              <items>
+                <ColumnListItem type="Active" press="onOpenItem">
+                  <cells>
+                    <Text visible="{viewModel>/multiClaim}"
+                      text="{path: 'EmpPernr', type: 'sap.ui.model.odata.type.String', constraints: { isDigitSequence: true, maxLength: 8 } }"></Text>
+                    <Text visible="{viewModel>/multiClaim}" text="{EmpName}"/>
+                    <Button visible="{viewModel>/multiClaim}" icon="sap-icon://customer-financial-fact-sheet" tooltip="{i18n>historyTooltip}"
+                      press="onShowPayHistoryMulti"/>
+                    <Text text="{CostCentre}"/>
+                    <Text text="{GLAccount}"/>
+                    <Text text="{WBSElement}"/>
+                    <Text text="{Fund}"/>
+                    <Text text="{InternalOrder}"/>
+                    <Text text="{ItemText}"/>
+                    <Text text="{parts: ['Amount', 'Currency'], type: 'sap.ui.model.type.Currency', formatOptions: { showMeasure: false } }"></Text>
+                    <Text text="{TaxCode}"/>
+                  </cells>
+                </ColumnListItem>
+              </items>
+            </Table>
+          </IconTabFilter>
+          <IconTabSeparator icon="sap-icon://open-command-field"/>
+          <IconTabFilter icon="sap-icon://attachment" text="{i18n>attachmentsTabText}" tooltip="{i18n>attachmentsTabText}"
+            count="{viewModel>/attachmentsTabCount}" iconColor="{viewModel>/attachmentsTabColour}" key="attachmentsTab">
+            <UploadCollection items="{ path: 'Attachments/results', templateShareable: false }" numberOfAttachmentsText="" showSeparators="All"
+              uploadEnabled="false" uploadButtonInvisible="false" uploadUrl="/sap/opu/odata/sap/ZEDM_FSS_SRV/Requests(0)/Attachments">
+              <toolbar>
+                <OverflowToolbar id="oftAtt">
+                  <CheckBox text="Sensitive" valueState="Information" selected="{AttSensitive}" enabled="{ReqOpen}"/>
+                  <ToolbarSpacer width="3em"/>
+                  <CheckBox text="I confirm that I have attached appropriate travel documentation" valueState="Information" selected="{TravelAtt}"
+                    visible="{viewModel>/isTravel}" enabled="{ReqOpen}" wrapping="true"/>
+                  <ToolbarSpacer/>
+                  <UploadCollectionToolbarPlaceholder/>
+                </OverflowToolbar>
+              </toolbar>
+              <items>
+                <UploadCollectionItem documentId="{AttachmentID}" fileName="{FileName}" mimeType="{MimeType}" thumbnailUrl="{thumbnailUrl}" url="{Url}"
+                  enableEdit="false" enableDelete="false" visibleDelete="false" visibleEdit="false" press="onFilePress"></UploadCollectionItem>
+              </items>
+            </UploadCollection>
+          </IconTabFilter>
+          <IconTabSeparator icon="sap-icon://open-command-field" visible="{= ${viewModel>/multiClaim} &amp;&amp; ${Posted}}"/>
+          <IconTabFilter icon="sap-icon://approvals" key="documentsTab" text="{i18n>documentsTitle}" tooltip="{i18n>documentsTitle}"
+            visible="{= ${viewModel>/multiClaim} &amp;&amp; ${Posted}}">
+            <Table id="docList" items="{Vendors/results}" growing="true" growingThreshold="10" fixedLayout="true">
+              <headerToolbar>
+                <Toolbar design="Transparent">
+                  <Title text="{i18n>documentsTitle}"/>
+                </Toolbar>
+              </headerToolbar>
+              <columns>
+                <Column>
+                  <Text text="Employee ID"/>
+                </Column>
+                <Column>
+                  <Text text="Document Number"/>
+                </Column>
+                <Column>
+                  <Text text="Company Code"/>
+                </Column>
+                <Column>
+                  <Text text="Vendor Number"/>
+                </Column>
+                <Column hAlign="End">
+                  <Text text="Total Amount"/>
+                  <footer>
+                    <Text id="lineTotalFooterText"
+                      text="{ parts: ['detailView>/lineTotal', 'Currency'], type: 'sap.ui.model.type.Currency', formatOptions: { showMeasure: false } }"/>
+                  </footer>
+                </Column>
+              </columns>
+              <items>
+                <ColumnListItem id="_IDEGen_columnlistitemd0">
+                  <cells>
+                    <Text text="{EmpPernr}"/>
+                    <Text text="{DocNumber}"/>
+                    <Text text="{CompCode}"/>
+                    <Text text="{Vendor}"/>
+                    <Text text="{ parts: ['TotalVal', 'Currency'], type: 'sap.ui.model.type.Currency', formatOptions: { showMeasure: false } }"/>
+                  </cells>
+                </ColumnListItem>
+              </items>
+            </Table>
+          </IconTabFilter>
+          <IconTabSeparator icon="sap-icon://open-command-field"/>
+          <IconTabFilter icon="sap-icon://hint" key="infoTab" text="{i18n>infoTabText}" tooltip="{i18n>infoTabTooltip}">
+            <Panel>
+              <FormattedText htmlText="{viewModel>/infoText}"/>
+            </Panel>
+          </IconTabFilter>
+        </items>
+      </IconTabBar>
+    </content>
+    <footer>
+      <OverflowToolbar tooltip="Approval Options">
+        <ToolbarSpacer/>
+        <Button type="Ghost" icon="sap-icon://expense-report" tooltip="{i18n>historyTooltip}" press=".onShowPaymentHistory"
+          visible="{= !${viewModel>/multiClaim}}" enabled="{= ${ApprovalMode} === true}"/>
+        <ToolbarSpacer width="1em"/>
+        <Button type="Accept" text="{i18n>approveBtnText}" tooltip="{i18n>approveBtnTooltip}" press=".onApprove"
+            enabled="{= ${ApprovalMode} === true &amp;&amp; ${ErrCode} !== 24}"/>
+        <Button type="Ghost" text="{i18n>forwardBtnText}" tooltip="{i18n>forwardBtnTooltip}" press=".onOpenForwardDialog"
+          enabled="{= ${ApprovalMode} === true &amp;&amp; ${viewModel>/isStudy} !== true &amp;&amp; ${ErrCode} !== 24}"/>
+        <Button type="Ghost" text="{i18n>returnBtnText}" tooltip="{i18n>returnBtnTooltip}" press=".onReject(false)" enabled="{= ${ApprovalMode} === true}"/>
+        <Button type="Reject" text="{i18n>rejectBtnText}" tooltip="{i18n>rejectBtnTooltip}" press=".onReject(true)" enabled="{= ${ApprovalMode} === true}"/>
+      </OverflowToolbar>
+    </footer>
+  </Page>
+</mvc:View>

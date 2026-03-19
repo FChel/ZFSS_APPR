@@ -1,0 +1,4402 @@
+CLASS zcl_zedm_fss_appr_dpc_ext DEFINITION
+  PUBLIC
+  INHERITING FROM zcl_zedm_fss_appr_dpc
+  CREATE PUBLIC .
+
+  PUBLIC SECTION.
+
+    TYPES:
+      tr_ebeln          TYPE RANGE OF ebeln .
+    TYPES:
+      tr_instid         TYPE RANGE OF swrsibfid .
+    TYPES:
+      BEGIN OF ty_pohdr,
+        ebeln	             TYPE ebeln,
+        exclude_po         TYPE abap_bool,
+        created_in_myfi    TYPE abap_bool,
+        created_in_ae643   TYPE abap_bool,
+        source_key         TYPE rstxtsh,
+        source_text        TYPE string,
+        deleted_line_count TYPE i,
+        line_count         TYPE i,
+        loc_value          TYPE bapicurr_d,
+        doc_value          TYPE bapicurr_d,
+        aedat	             TYPE erdat,
+        ernam	             TYPE ernam,
+        waers              TYPE waers,
+        wkurs              TYPE wkurs,
+        zmfp_doc_id	       TYPE ebeln,
+        is_legacy          TYPE abap_bool,
+      END OF ty_pohdr .
+    TYPES:
+      tt_pohdr TYPE HASHED TABLE OF ty_pohdr
+                    WITH UNIQUE KEY ebeln .
+    TYPES:
+      BEGIN OF ty_poae643,
+        ebeln	TYPE ebeln,
+      END OF ty_poae643 .
+    TYPES:
+      tt_poae643 TYPE HASHED TABLE OF ty_poae643
+                      WITH UNIQUE KEY ebeln .
+    TYPES:
+      BEGIN OF ty_poitm,
+        ebeln	TYPE ebeln,
+        ebelp	TYPE ebelp,
+        loekz	TYPE eloek,
+        wepos	TYPE wepos,
+        webre	TYPE webre,
+        elikz	TYPE elikz,
+        erekz	TYPE erekz,
+      END OF ty_poitm .
+    TYPES:
+      tt_poitm TYPE HASHED TABLE OF ty_poitm
+            WITH UNIQUE KEY ebeln ebelp .
+    TYPES:
+      BEGIN OF ty_posch,
+        ebeln	       TYPE ebeln,
+        ebelp	       TYPE ebelp,
+        waers        TYPE waers,
+        etenr        TYPE eeten,
+        eindt        TYPE eindt,
+        menge        TYPE etmen,
+        wemng        TYPE etmen,
+        remin_qty    TYPE etmen,
+        exclude_po   TYPE abap_bool,
+        exclude_line TYPE abap_bool,
+      END OF ty_posch .
+    TYPES:
+      tt_posch    TYPE STANDARD TABLE OF ty_posch .
+    TYPES:
+      BEGIN OF ty_dd07,
+        domvalue_l TYPE domvalue_l,
+        ddtext     TYPE ddtext,
+      END OF ty_dd07 .
+    TYPES:
+      tt_dd07 TYPE HASHED TABLE OF ty_dd07
+                      WITH UNIQUE KEY domvalue_l .
+
+    CONSTANTS:
+      BEGIN OF ac_action,
+        approve TYPE numc2 VALUE '53',
+        forward TYPE numc2 VALUE '55',
+        return  TYPE numc2 VALUE '56',
+        reject  TYPE numc2 VALUE '57',
+        refresh TYPE numc2 VALUE '61',
+      END OF ac_action .
+    CONSTANTS:
+      BEGIN OF ac_wf_decision_key,
+        approve TYPE swr_decikey VALUE '0001',
+        reject  TYPE swr_decikey VALUE '0002',
+      END OF ac_wf_decision_key .
+    CONSTANTS:
+      BEGIN OF ac_wf_typeid,
+        oa TYPE sibftypeid VALUE 'BUS2014',
+        po TYPE sibftypeid VALUE 'BUS2012',
+      END OF ac_wf_typeid .
+    CONSTANTS:
+      BEGIN OF ac_appr_type,
+        oa TYPE zfss_appr_type VALUE '2000',
+        po TYPE zfss_appr_type VALUE '2100',
+      END OF ac_appr_type .
+    CONSTANTS:
+      BEGIN OF ac_wf_status,
+        ready   TYPE sww_wistat VALUE 'READY',
+        started TYPE sww_wistat VALUE 'STARTED',
+      END OF ac_wf_status .
+    CONSTANTS:
+      BEGIN OF ac_wf_task,
+        fi_parked       TYPE sww_task VALUE 'TS90600466' ##NO_TEXT,
+        tax_payment     TYPE sww_task VALUE 'TS90600477' ##NO_TEXT,
+        payment_request TYPE sww_task VALUE 'TS90600487' ##NO_TEXT,
+        atc_request     TYPE sww_task VALUE 'TS90600560' ##NO_TEXT,
+      END OF ac_wf_task .
+    CONSTANTS:
+      BEGIN OF ac_value_color,
+        critical TYPE text20 VALUE 'Critical',
+        error    TYPE text20 VALUE 'Error',
+        good     TYPE text20 VALUE 'Good',
+        neutral  TYPE text20 VALUE 'Neutral',
+      END OF ac_value_color .
+    CONSTANTS:
+      BEGIN OF ac_direction,
+        down TYPE text20 VALUE 'Down',
+        up   TYPE text20 VALUE 'Up',
+        none TYPE text20 VALUE 'None',
+      END OF ac_direction .
+    DATA ar_ebeln TYPE tr_ebeln READ-ONLY .
+    DATA ar_instid TYPE tr_instid READ-ONLY .
+protected section.
+
+  methods ADD_TO_WHERE_CLAUSE
+    importing
+      value(I_ADD_FILTER_FIELD_NAME) type STRING
+      value(I_ADD_FILTER_FIELD_VALUE1) type ANY
+      value(I_ADD_FILTER_FIELD_VALUE2) type ANY optional
+    changing
+      value(C_WHERE_CLAUSE) type STRING .
+  methods GET_INTTAB_SORTORDER
+    importing
+      !IO_TECH_REQUEST_CONTEXT type ref to /IWBEP/IF_MGW_REQ_ENTITYSET
+    returning
+      value(RT_SORTORDER) type ABAP_SORTORDER_TAB .
+  methods GET_OSQL_ORDERBY_CLAUSE
+    importing
+      !IO_TECH_REQUEST_CONTEXT type ref to /IWBEP/IF_MGW_REQ_ENTITYSET
+    returning
+      value(RV_ORDERBY_CLAUSE) type STRING .
+
+  methods APPROVALS_CREATE_ENTITY
+    redefinition .
+  methods APPROVALS_GET_ENTITY
+    redefinition .
+  methods APPROVALS_GET_ENTITYSET
+    redefinition .
+  methods BULKREQUESTS_GET_ENTITYSET
+    redefinition .
+  methods MSTATS_GET_ENTITYSET
+    redefinition .
+  methods TILES_GET_ENTITYSET
+    redefinition .
+  methods VALUES_GET_ENTITY
+    redefinition .
+private section.
+
+  types:
+    BEGIN OF ty_appr_type,
+      domvalue_l TYPE domvalue_l,
+      ddtext     TYPE  val_text,
+    END OF ty_appr_type .
+  types:
+    tt_appr_type TYPE STANDARD TABLE OF ty_appr_type .
+  types:
+    BEGIN OF ty_ekpo,
+      ebelp	TYPE ebelp,
+      effwr	TYPE effwr,
+      loekz	TYPE eloek,
+      retpo TYPE retpo,
+    END OF ty_ekpo .
+  types:
+    BEGIN OF ty_document_key,
+      ac_doc_no TYPE belnr_d,
+      comp_code TYPE bukrs,
+      fisc_year TYPE gjahr,
+    END OF ty_document_key .
+  types:
+    BEGIN OF ty_document_amount,
+      wrbtr TYPE bapidoccur,
+      shkzg TYPE shkzg,
+    END OF ty_document_amount .
+
+  methods APPR_2000_GET_ENTITY
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_2100_GET_ENTITY
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_2000_EXECUTE_ACTION
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods MMDOC_APPROVAL
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_2100_EXECUTE_ACTION
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_3000_EXECUTE_ACTION
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_4000_EXECUTE_ACTION
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_4100_EXECUTE_ACTION
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_3000_GET_ENTITY
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_4000_GET_ENTITY
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_4100_GET_ENTITY
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_4200_GET_ENTITY
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods GET_EMP_NAME
+    importing
+      value(I_PERNR) type PERSNO
+    exporting
+      value(E_NAME_LONG) type ANY
+      value(E_NAME_MED) type ANY
+      value(E_SURNAME) type PAD_NACHN .
+  methods APPR_1000_GET_ENTITYSET
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_1100_GET_ENTITYSET
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods GET_ESET_REIMB
+    importing
+      value(I_PAYCAT) type ZFSS_PYMT_CAT
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_2000_GET_ENTITYSET
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_4100_GET_ENTITYSET
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_4200_GET_ENTITYSET
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_3000_GET_ENTITYSET
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_4000_GET_ENTITYSET
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods GET_ATCDOC
+    importing
+      value(I_WORKITEM_ID) type SWW_WIID
+      value(I_PARENT_WORKITEM_ID) type SWW_WIID optional
+      value(I_FILTER_PATTERN) type STRING optional
+    changing
+      value(CS_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods GET_FIDOC
+    importing
+      value(I_WORKITEM_ID) type SWW_WIID
+      value(I_PARENT_WORKITEM_ID) type SWW_WIID optional
+      value(I_FILTER_PATTERN) type STRING optional
+    changing
+      value(CS_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods GET_FIDOC_AMT
+    importing
+      value(I_BUKRS) type BUKRS
+      value(I_BELNR) type BELNR_D
+      value(I_GJAHR) type GJAHR
+      value(I_BSTAT) type BSTAT_D default SPACE
+    returning
+      value(R_AMOUNT) type BAPIDOCCUR
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_2100_GET_ENTITYSET
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods GET_ESET_MMDOC
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+      value(IT_TASK_FILTER) type SWRTTASK
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods GET_MMDOC
+    importing
+      value(I_WORKITEM_ID) type SWW_WIID
+      value(I_FILTER_PATTERN) type STRING optional
+    changing
+      value(CS_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL
+    raising
+      /IWBEP/CX_MGW_BUSI_EXCEPTION .
+  methods APPR_4500_GET_ENTITYSET
+    importing
+      value(I_TOP) type I optional
+      value(I_SKIP) type I optional
+      value(I_HAS_COUNT) type ABAP_BOOL optional
+      value(I_HAS_INLINECOUNT) type ABAP_BOOL optional
+      value(IT_FILTER_SELECT_OPTIONS) type /IWBEP/T_MGW_SELECT_OPTION optional
+    exporting
+      value(ET_DATA) type ZCL_ZEDM_FSS_APPR_MPC=>TT_APPROVAL
+      value(E_COUNT) type I
+      value(E_INLINECOUNT) type I .
+  methods APPR_4500_GET_ENTITY
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL .
+  methods APPR_4500_EXECUTE_ACTION
+    changing
+      !CS_ENTITY type ZCL_ZEDM_FSS_APPR_MPC=>TS_APPROVAL .
+ENDCLASS.
+
+
+
+CLASS ZCL_ZEDM_FSS_APPR_DPC_EXT IMPLEMENTATION.
+
+
+method add_to_where_clause.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Add filter string to OSQL 'where' clause
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.11.2019
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.11.2019 220977FKC RD2K918562 6000001739 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  data:
+    l_field_value       type string,
+    l_additional_filter type string.
+
+  l_field_value = i_add_filter_field_value1.
+  l_field_value = cl_abap_dyn_prg=>quote( l_field_value ).
+  concatenate i_add_filter_field_name '=' l_field_value into l_additional_filter separated by space.
+
+  if i_add_filter_field_value2 is not initial.
+    l_field_value = i_add_filter_field_value2.
+    l_field_value = cl_abap_dyn_prg=>quote( l_field_value ).
+    concatenate l_additional_filter 'OR' i_add_filter_field_name '=' l_field_value into l_additional_filter separated by space.
+  endif.
+
+  if c_where_clause is initial.
+    c_where_clause = l_additional_filter.
+  else.
+    concatenate c_where_clause ' and (' l_additional_filter ')' into c_where_clause separated by space.
+  endif.
+
+endmethod.
+
+
+method approvals_create_entity.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Approvals Create Entity: Executes approval actions by calling the relevant
+*               approval type execute action method (if specified).
+* NOTE:         Done here because there was issues with function imports.
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  06.06.2020
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 06.06.2020 220977FKC RD2K919078 6000001961 Initial Version
+* 14.07.2020 220977FKC RD2K919533 6000001987 MyFi Purchasing (Release 2.1) - Add logging
+*                                            event entry for 'APPROVE' action.
+* 21/09/2020 290977SCN RD2K919977 6000002096 MyFi Purchasing (Release 2.2)
+* 30/11/2020 210983DY  RD2K919656 6000002172 MyFi Purchasing (Release 2.3) additional logic to
+*                                            update approval log to custom table ZTMFP_WF_ACTIONS
+* 19.04.2021 220977FKC RD2K920915 6000002342 DFG BAR 2021-10 MyFi Actuals Journals App approvals
+*-----------------------------------------------------------------------------------------
+
+  data:
+    l_methodname       type tmdir-methodname.
+
+*===> read the supplied data
+  io_data_provider->read_entry_data(
+    importing
+      es_data = er_entity ).
+
+  try.
+      l_methodname = 'APPR_' && er_entity-approval_type && '_EXECUTE_ACTION'.
+      translate l_methodname to upper case.
+
+      call method (l_methodname)
+        changing
+          cs_entity = er_entity.
+
+    catch cx_sy_dyn_call_illegal_method.
+*--- do nothing, method not implemeneted
+  endtry.
+
+endmethod.
+
+
+method approvals_get_entity.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approvals Entity
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  20.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 20.04.2021 220977FKC RD2K920915 6000002342 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  data:
+    l_methodname       type tmdir-methodname.
+
+*--- get converted key
+  io_tech_request_context->get_converted_keys(
+    importing
+      es_key_values = er_entity ).
+
+  try.
+      l_methodname = 'APPR_' && er_entity-approval_type && '_GET_ENTITY'.
+      translate l_methodname to upper case.
+
+      call method (l_methodname)
+        changing
+          cs_entity = er_entity.
+
+*--- approval type text
+      select single ddtext
+        from dd07v
+        into er_entity-approval_type_text
+        where domname = 'ZFSS_APPR_TYPE'
+          and domvalue_l = er_entity-approval_type
+          and ddlanguage = sy-langu.
+
+    catch cx_sy_dyn_call_illegal_method.
+*--- do nothing, method not implemeneted
+  endtry.
+
+endmethod.
+
+
+METHOD approvals_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approvals EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.11.2019
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.11.2019 220977FKC RD2K918562 6000001739 Initial Version
+* 19.04.2021 220977FKC RD2K920915 6000002342 DFG BAR 2021-10 MyFi Actuals Journals App approvals
+*-----------------------------------------------------------------------------------------
+
+  DATA:
+    lt_data            TYPE zcl_zedm_fss_appr_mpc=>tt_approval,
+    ls_data            LIKE LINE OF lt_data,
+    lt_appr_type       TYPE tt_appr_type,
+    ls_appr_type       LIKE LINE OF lt_appr_type,
+    l_appr_type_filter TYPE zfss_appr_type,
+    l_methodname       TYPE tmdir-methodname,
+    ls_select_option   LIKE LINE OF it_filter_select_options,
+    ls_selopt          TYPE /iwbep/s_cod_select_option,
+    l_count            TYPE i,
+    l_inlinecount      TYPE i,
+    l_top              TYPE i,
+    l_skip             TYPE i,
+    l_has_count        TYPE abap_bool,
+    l_has_inlinecount  TYPE abap_bool,
+    l_maxrows          TYPE i,
+    lt_sortorder       TYPE abap_sortorder_tab,
+    ls_sortorder       LIKE LINE OF lt_sortorder.
+
+*--- odata options (top, skip, count etc)
+  l_top             = io_tech_request_context->get_top( ).
+  l_skip            = io_tech_request_context->get_skip( ).
+  l_has_count       = io_tech_request_context->has_count( ).
+  l_has_inlinecount = io_tech_request_context->has_inlinecount( ).
+
+  IF ( l_top > 0 ).
+    l_maxrows = l_top + l_skip.
+  ENDIF.
+
+*--- osql where clause
+  "l_where_clause = io_tech_request_context->get_osql_where_clause_convert( ).
+
+*--- approval types
+  SELECT domvalue_l ddtext
+    FROM dd07v
+    INTO CORRESPONDING FIELDS OF TABLE lt_appr_type
+    WHERE domname = 'ZFSS_APPR_TYPE'
+      AND ddlanguage = sy-langu.
+
+*--- approval type filter
+  READ TABLE it_filter_select_options INTO ls_select_option WITH KEY property = 'ApprovalType'.
+  IF sy-subrc = 0.
+    READ TABLE ls_select_option-select_options INTO ls_selopt INDEX 1.
+    IF sy-subrc = 0.
+      IF ls_selopt-low <> '**'.
+        DELETE lt_appr_type WHERE domvalue_l <> ls_selopt-low.
+      ENDIF.
+    ENDIF.
+  ELSE.
+* When Approval type is blank, Remove Approval type '4200' from list
+    DELETE lt_appr_type WHERE domvalue_l = '4200'.
+  ENDIF.
+
+*--- process approval types
+  LOOP AT lt_appr_type INTO ls_appr_type.
+
+*--- clear
+    CLEAR:
+      lt_data,
+      l_count,
+      l_inlinecount.
+
+    IF ls_appr_type-domvalue_l NE '4200'.
+
+*--- attempt method call
+      TRY.
+          l_methodname = 'APPR_' && ls_appr_type-domvalue_l && '_GET_ENTITYSET'.
+          TRANSLATE l_methodname TO UPPER CASE.
+
+          CALL METHOD (l_methodname)
+            EXPORTING
+              i_top                    = l_top
+              i_skip                   = l_skip
+              i_has_count              = l_has_count
+              i_has_inlinecount        = l_has_inlinecount
+              it_filter_select_options = it_filter_select_options
+            IMPORTING
+              et_data                  = lt_data
+              e_count                  = l_count
+              e_inlinecount            = l_inlinecount.
+
+*--- append data and counts
+          LOOP AT lt_data INTO ls_data.
+            ls_data-approval_type = ls_appr_type-domvalue_l.
+            ls_data-approval_type_text = ls_appr_type-ddtext.
+            APPEND ls_data TO et_entityset.
+          ENDLOOP.
+          ADD l_count TO es_response_context-count.
+          ADD l_inlinecount TO es_response_context-inlinecount.
+
+        CATCH cx_sy_dyn_call_illegal_method.
+*--- do nothing, method not implemeneted
+      ENDTRY.
+    ELSE.
+
+      TRY.
+          CALL METHOD me->appr_4200_get_entityset
+            EXPORTING
+              i_top                    = l_top
+              i_skip                   = l_skip
+              i_has_count              = l_has_count
+              i_has_inlinecount        = l_has_inlinecount
+              it_filter_select_options = it_filter_select_options
+            IMPORTING
+              et_data                  = lt_data
+              e_count                  = l_count
+              e_inlinecount            = l_inlinecount.
+
+          LOOP AT lt_data INTO ls_data.
+*        ls_data-approval_type = ls_appr_type-domvalue_l.
+*        ls_data-approval_type_text = ls_appr_type-ddtext.
+            APPEND ls_data TO et_entityset.
+          ENDLOOP.
+          ADD l_count TO es_response_context-count.
+          ADD l_inlinecount TO es_response_context-inlinecount.
+        CATCH /iwbep/cx_mgw_busi_exception .
+      ENDTRY.
+
+
+    ENDIF.
+  ENDLOOP.
+
+*--- get the sort order
+  lt_sortorder = get_inttab_sortorder( io_tech_request_context ).
+  IF lt_sortorder IS INITIAL.
+    ls_sortorder-name = 'REQUESTED_ON'.
+    ls_sortorder-descending = abap_true.
+    APPEND ls_sortorder TO lt_sortorder.
+    ls_sortorder-name = 'REQUESTED_AT'.
+    ls_sortorder-descending = abap_true.
+    APPEND ls_sortorder TO lt_sortorder.
+  ENDIF.
+
+*--- sort
+  SORT et_entityset BY (lt_sortorder).
+
+ENDMETHOD.
+
+
+method appr_1000_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approval Type 1000 (Reimburse Me) EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.11.2019
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.11.2019 220977FKC RD2K918562 6000001739 Initial Version
+* 21.01.2019 220977FKC RD2K918803 6000001739 Move functionality to get_sest_reimb method
+*                                            (called by multiple funcitons)
+* 27.01.2019 220977FKC RD2K918859 6000001739 Minor syntax updates
+*-----------------------------------------------------------------------------------------
+
+*--- get single claim employee reimbursements
+  get_eset_reimb(
+    exporting
+      i_paycat                 = 'REIMB'
+      i_top                    = i_top
+      i_skip                   = i_skip
+      i_has_count              = i_has_count
+      i_has_inlinecount        = i_has_inlinecount
+      it_filter_select_options = it_filter_select_options
+    importing
+      et_data                  = et_data
+      e_count                  = e_count
+      e_inlinecount            = e_inlinecount ).
+
+endmethod.
+
+
+method appr_1100_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approval Type 1100 (Multi-Claim) EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.11.2019
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.11.2019 220977FKC RD2K918562 6000001739 Initial Version
+* 13.01.2019 220977FKC RD2K918741 6000001739 Move functionality to get_sest_reimb method
+*                                            (called by multiple funcitons)
+*-----------------------------------------------------------------------------------------
+
+*--- get multi claim employee reimbursements
+  get_eset_reimb(
+    exporting
+      i_paycat                 = 'MULTI'
+      i_top                    = i_top
+      i_skip                   = i_skip
+      i_has_count              = i_has_count
+      i_has_inlinecount        = i_has_inlinecount
+      it_filter_select_options = it_filter_select_options
+    importing
+      et_data                  = et_data
+      e_count                  = e_count
+      e_inlinecount            = e_inlinecount ).
+
+endmethod.
+
+
+method appr_2000_execute_action.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Execute Action(s) - Approval Type 2100 (OA)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  21.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 21.04.2021 220977FKC RD2K920915 6000002342 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  mmdoc_approval(
+    changing
+      cs_entity = cs_entity ).
+
+endmethod.
+
+
+method appr_2000_get_entity.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Entity - Approval Type 2100 (PO)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  20.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 20.04.2021 220977FKC RD2K920915 6000002342 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  data:
+    l_workitem_id type sww_wiid.
+
+  l_workitem_id = cs_entity-approval_id.
+
+  get_mmdoc(
+    exporting
+      i_workitem_id = l_workitem_id
+    changing
+      cs_data = cs_entity ).
+
+endmethod.
+
+
+method appr_2000_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approval Type 2000 (Contract) EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.11.2019
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.11.2019 220977FKC RD2K918562 6000001739 Initial Version
+* 28.05.2020 070667JPS RD2K919078 6000001863 MyFi Purchasing Release 2
+*-----------------------------------------------------------------------------------------
+
+  data:
+    lt_task_filter type swrttask,
+    ls_task_filter like line of lt_task_filter.
+
+*--- task type filter
+  ls_task_filter-wi_rh_task = zif_mfp_constants=>gc_wf_task-oa_mfp_app.
+  append ls_task_filter to lt_task_filter.
+  ls_task_filter-wi_rh_task = zif_mfp_constants=>gc_wf_task-oa_mfp_fwd.
+  append ls_task_filter to lt_task_filter.
+
+*--- get entityset using helper method
+  get_eset_mmdoc(
+    exporting
+      i_top                    = i_top
+      i_skip                   = i_skip
+      i_has_count              = i_has_count
+      i_has_inlinecount        = i_has_inlinecount
+      it_filter_select_options = it_filter_select_options
+      it_task_filter           = lt_task_filter
+    importing
+      et_data                  = et_data
+      e_count                  = e_count
+      e_inlinecount            = e_inlinecount ).
+
+endmethod.
+
+
+method appr_2100_execute_action.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Execute Action(s) - Approval Type 2100 (PO)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  21.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 21.04.2021 220977FKC RD2K920915 6000002342 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  mmdoc_approval(
+    changing
+      cs_entity = cs_entity ).
+
+endmethod.
+
+
+method appr_2100_get_entity.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Entity - Approval Type 2100 (PO)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  20.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 20.04.2021 220977FKC RD2K920915 6000002342 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  data:
+    l_workitem_id type sww_wiid.
+
+  l_workitem_id = cs_entity-approval_id.
+
+  get_mmdoc(
+    exporting
+      i_workitem_id = l_workitem_id
+    CHANGING
+      cs_data = cs_entity ).
+
+endmethod.
+
+
+method appr_2100_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approval Type 2100 (PO) EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  20.05.2020
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 20.05.2020 220977FKC RD2K919210 6000001863 MyFi Purchasing Release 2
+* 29.05.2020 070667JPS RD2K919078 6000001863 MyFi Purchasing Release 2
+*-----------------------------------------------------------------------------------------
+
+  data:
+    lt_task_filter type swrttask,
+    ls_task_filter like line of lt_task_filter.
+
+*--- task type filter
+  ls_task_filter-wi_rh_task = zif_mfp_constants=>gc_wf_task-po_mfp_app.
+  append ls_task_filter to lt_task_filter.
+  ls_task_filter-wi_rh_task = zif_mfp_constants=>gc_wf_task-po_mfp_fwd.
+  append ls_task_filter to lt_task_filter.
+
+*--- get entity set using helper method
+  get_eset_mmdoc(
+    exporting
+      i_top                    = i_top
+      i_skip                   = i_skip
+      i_has_count              = i_has_count
+      i_has_inlinecount        = i_has_inlinecount
+      it_filter_select_options = it_filter_select_options
+      it_task_filter           = lt_task_filter
+    importing
+      et_data                  = et_data
+      e_count                  = e_count
+      e_inlinecount            = e_inlinecount ).
+
+endmethod.
+
+
+method appr_3000_execute_action.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Execute Action(s) - Approval Type 3000 (Journals)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  21.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 16.06.2021 220977FKC RD2K921109 6000002342 Commented out - Approvals no longer done via
+*                                            approvals app
+* 21.04.2021 220977FKC RD2K920915 6000002342 Initial Version
+*-----------------------------------------------------------------------------------------
+
+*  data:
+*    ls_doc_key           type zcl_zedm_fss_jnl_dpc_ext=>ty_document_key,
+*    lo_message_container type ref to /iwbep/if_message_container,
+*    l_message            type string,
+*    ls_textid            type scx_t100key,
+*    l_subrc              type sysubrc,
+*    lt_vbkpf             type standard table of vbkpf,
+*    lt_msg               type table of fimsg1,
+*    ls_msg               like line of lt_msg,
+*    l_msgno              type sy-msgno,
+*    lt_cont              type standard table of swr_cont,
+*    ls_cont              like line of lt_cont,
+*    lt_message_struct    type standard table of swr_mstruc,
+*    ls_message_struct    like line of lt_message_struct,
+*    l_wi_id              type sww_wiid.
+*
+**--- message container setup
+*  lo_message_container = mo_context->get_message_container( ).
+*
+**--- doc key
+*  split cs_entity-approval_key at '-' into ls_doc_key-comp_code
+*  ls_doc_key-ac_doc_no ls_doc_key-fisc_year.
+*
+**--- check it is MyFi
+*  select single *
+*    from ztfss_jnl
+*    into @data(ls_jnl)
+*    where comp_code = @ls_doc_key-comp_code
+*      and ac_doc_no = @ls_doc_key-ac_doc_no
+*      and fisc_year = @ls_doc_key-fisc_year.
+*  if sy-subrc <> 0.
+*    message e102(zfss) with cs_entity-approval_key into l_message.
+*    ls_textid-msgid = sy-msgid.
+*    ls_textid-msgno = sy-msgno.
+*    ls_textid-attr1 = sy-msgv1.
+*    raise exception type /iwbep/cx_mgw_busi_exception
+*      exporting
+*        textid = ls_textid.
+*  endif.
+*
+**--- set the action decison outcome:
+*  case cs_entity-action.
+*
+**---> APPROVE:
+**     decision outcome = approve,
+**     post the parked document
+**     update ZTFSS_JNL table
+*
+*    when ac_action-approve.
+*      ls_cont-value = ac_wf_decision_key-approve.
+*
+**--- read the parked doc
+*      select single *
+*        from vbkpf
+*        into @data(ls_vbkpf)
+*        where ausbk = @ls_doc_key-comp_code
+*          and bukrs = @ls_doc_key-comp_code
+*          and belnr = @ls_doc_key-ac_doc_no
+*          and gjahr = @ls_doc_key-fisc_year.
+*      if sy-subrc <> 0.
+*        ls_textid-msgid = sy-msgid.
+*        ls_textid-msgno = sy-msgno.
+*        ls_textid-attr1 = sy-msgv1.
+*        ls_textid-attr2 = sy-msgv2.
+*        ls_textid-attr3 = sy-msgv3.
+*        ls_textid-attr4 = sy-msgv4.
+*        raise exception type /iwbep/cx_mgw_busi_exception
+*          exporting
+*            textid = ls_textid.
+*      endif.
+*
+**--- check parked doc
+*      call function 'PRELIMINARY_POSTING_POST_CHECK'
+*        exporting
+*          i_vbkpf = ls_vbkpf
+*        importing
+*          e_rc    = l_subrc.
+*      if l_subrc <> 0.
+*        ls_textid-msgid = sy-msgid.
+*        ls_textid-msgno = sy-msgno.
+*        ls_textid-attr1 = sy-msgv1.
+*        ls_textid-attr2 = sy-msgv2.
+*        ls_textid-attr3 = sy-msgv3.
+*        ls_textid-attr4 = sy-msgv4.
+*        raise exception type /iwbep/cx_mgw_busi_exception
+*          exporting
+*            textid = ls_textid.
+*      endif.
+*
+**--- post the parked doc
+*      append ls_vbkpf to lt_vbkpf.
+*
+*      call function 'PRELIMINARY_POSTING_POST_ALL'
+*        exporting
+*          nomsg   = abap_true
+*          synch   = abap_true
+*          nocheck = abap_true
+*        tables
+*          t_vbkpf = lt_vbkpf
+*          t_msg   = lt_msg.
+*
+**--- return exception if error occured
+*      loop at lt_msg into ls_msg where msgty = rs_c_error.
+*        ls_textid-msgid = ls_msg-msgid.
+*        ls_textid-msgno = ls_msg-msgno.
+*        ls_textid-attr1 = ls_msg-msgv1.
+*        ls_textid-attr2 = ls_msg-msgv2.
+*        ls_textid-attr3 = ls_msg-msgv3.
+*        ls_textid-attr4 = ls_message_struct-msgv4.
+*        raise exception type /iwbep/cx_mgw_busi_exception
+*          exporting
+*            textid = ls_textid.
+*      endloop.
+*
+**--- check if posting success
+*      read table lt_msg into ls_msg
+*        with key
+*          msgty = rs_c_success
+*          posted = abap_true.
+*
+*      if sy-subrc = 0. " success
+*        commit work and wait.
+*
+*        ls_jnl-approver = sy-uname.
+*        ls_jnl-action = 'APPROVE'.
+*        ls_jnl-action_date = sy-datum.
+*        ls_jnl-action_time = sy-uzeit.
+*
+*      else. " posting failed
+*
+*        loop at lt_msg into ls_msg.
+*          l_msgno = ls_msg-msgno.
+*          lo_message_container->add_message(
+*            iv_msg_type = ls_msg-msgty
+*            iv_msg_id = ls_msg-msgid
+*            iv_msg_number = l_msgno
+*            iv_msg_v1 = ls_msg-msgv1
+*            iv_msg_v2 = ls_msg-msgv2
+*            iv_msg_v3 = ls_msg-msgv3
+*            iv_msg_v4 = ls_msg-msgv4
+*            iv_add_to_response_header = abap_true ).
+*        endloop.
+*
+*      endif.
+*
+**---> REJECT:
+**     decision outcome = reject
+**     update ZFSS_JNL table
+*    when ac_action-reject.
+*      ls_cont-value = ac_wf_decision_key-reject.
+*
+*      ls_jnl-approver = sy-uname.
+*      ls_jnl-action = 'REJECT'.
+*      ls_jnl-action_date = sy-datum.
+*      ls_jnl-action_time = sy-uzeit.
+*
+*  endcase.
+*
+**--- if APPROVE or REJECT actioned then complete work item
+*  if ls_jnl-action is not initial.
+*
+**--- add decsion outcome to WF container
+*    ls_cont-element = 'DECISIONOUTCOME'.
+*    append ls_cont to lt_cont.
+*
+**--- complete WF task
+*    l_wi_id = cs_entity-approval_id.
+*    call function 'SAP_WAPI_WORKITEM_COMPLETE'
+*      exporting
+*        workitem_id      = l_wi_id
+*      importing
+*        return_code      = l_subrc
+*      tables
+*        simple_container = lt_cont
+*        message_struct   = lt_message_struct.
+*
+*    if l_subrc = 0.
+*      modify ztfss_jnl from ls_jnl.
+*    else.
+*      read table lt_message_struct into ls_message_struct index 1.
+*      ls_textid-msgid = ls_message_struct-msgid.
+*      ls_textid-msgno = ls_message_struct-msgno.
+*      ls_textid-attr1 = ls_message_struct-msgv1.
+*      ls_textid-attr2 = ls_message_struct-msgv2.
+*      ls_textid-attr3 = ls_message_struct-msgv3.
+*      ls_textid-attr4 = ls_message_struct-msgv4.
+*      raise exception type /iwbep/cx_mgw_busi_exception
+*        exporting
+*          textid = ls_textid.
+*    endif.
+*
+*  endif.
+
+endmethod.
+
+
+method appr_3000_get_entity.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Entity - Approval Type 3000 (Journals)
+
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  20.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 16.06.2021 220977FKC RD2K921109 6000002342 Commented out - Approvals no longer done via
+*                                            approvals app
+* 20.04.2021 220977FKC RD2K920915 6000002342 Initial Version
+*-----------------------------------------------------------------------------------------
+
+*  data:
+*    l_workitem_id        type sww_wiid.
+*
+*  l_workitem_id = cs_entity-approval_id.
+*
+*  get_fidoc(
+*    exporting
+*      i_workitem_id     = l_workitem_id
+*    changing
+*      cs_data           = cs_entity ).
+
+endmethod.
+
+
+method appr_3000_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approval Type 3000 (Journals) EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 16.06.2021 220977FKC RD2K921109 6000002342 Commented out - Approvals no longer done via
+*                                            approvals app
+* 19.04.2021 220977FKC RD2K920915 6000002342 Initial version: DFG BAR 2021-10 MyFi Actuals
+*                                            Journals App approvals
+*-----------------------------------------------------------------------------------------
+
+*  data:
+*    lt_task_filter    type swrttask,
+*    ls_task_filter    like line of lt_task_filter,
+*    lt_status_filter  type swrtstatus,
+*    ls_status_filter  like line of lt_status_filter,
+*    l_return_code     type sysubrc,
+*    lt_worklist       type standard table of swr_wihdr,
+*    ls_worklist       like line of lt_worklist,
+*    lt_message_struct type standard table of swr_mstruc,
+*    ls_message_struct like line of lt_message_struct,
+*    ls_select_option  like line of it_filter_select_options,
+*    ls_selopt         type /iwbep/s_cod_select_option,
+*    l_filter_pattern  type string,
+*    ls_data           like line of et_data.
+*
+**--- task type filter
+*  ls_task_filter-wi_rh_task = ac_wf_task-fi_parked.
+*  append ls_task_filter to lt_task_filter.
+*
+**--- status filter
+*  ls_status_filter-wi_stat = ac_wf_status-ready.
+*  append ls_status_filter to lt_status_filter.
+*  ls_status_filter-wi_stat = ac_wf_status-started.
+*  append ls_status_filter to lt_status_filter.
+*
+**--- get workflow list for user
+*  call function 'SAP_WAPI_CREATE_WORKLIST'
+*    exporting
+*      im_task_filter   = lt_task_filter
+*      im_status_filter = lt_status_filter
+*    importing
+*      return_code      = l_return_code
+*    tables
+*      worklist         = lt_worklist
+*      message_struct   = lt_message_struct.
+*
+**--- filter pattern
+*  read table it_filter_select_options into ls_select_option with key property = 'ApprovalId'.
+*  if sy-subrc = 0.
+*    read table ls_select_option-select_options into ls_selopt index 1.
+*    if sy-subrc = 0.
+*      if ls_selopt-low <> '**'.
+*        l_filter_pattern = ls_selopt-low.
+*      endif.
+*    endif.
+*  endif.
+*
+**--- get journal details for workitem
+*  loop at lt_worklist into ls_worklist.
+*
+*    clear ls_data.
+*
+*    get_fidoc(
+*      exporting
+*        i_workitem_id         = ls_worklist-wi_id
+*        i_parent_workitem_id  = ls_worklist-wi_chckwi
+*        i_filter_pattern      = l_filter_pattern
+*      changing
+*        cs_data               = ls_data ).
+*
+*    if ls_data is not initial.
+*
+*      if i_has_count = abap_true.
+*        add 1 to e_count.
+*      else.
+*
+*        if ( i_has_inlinecount = abap_true ) and ( i_top > 0 or i_skip > 0 ).
+*          add 1 to e_inlinecount.
+*        endif.
+*
+*        append ls_data to et_data.
+*
+*      endif.
+*    endif.
+*
+*  endloop.
+*
+**---
+*  if ( i_has_inlinecount = abap_true ) and ( i_top = 0 and i_skip = 0 ).
+*    e_inlinecount = lines( et_data ).
+*  endif.
+
+endmethod.
+
+
+METHOD appr_4000_execute_action.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Execute Action(s) - Approval Type 4000 (Payment Request)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  16.08.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 16.08.2021 220977FKC RD2K921499 6000002476 MyFi Payment Requests: Initial Version
+*-----------------------------------------------------------------------------------------
+
+  DATA:
+    ls_doc_key        TYPE ty_document_key,
+    lt_cont           TYPE STANDARD TABLE OF swr_cont,
+    ls_cont           LIKE LINE OF lt_cont,
+    l_wi_id           TYPE sww_wiid,
+    l_subrc           TYPE sysubrc,
+    lt_message_struct TYPE STANDARD TABLE OF swr_mstruc,
+    ls_message_struct LIKE LINE OF lt_message_struct,
+    ls_textid         TYPE scx_t100key.
+
+*--- doc key
+  SPLIT cs_entity-approval_key AT '-' INTO ls_doc_key-comp_code
+  ls_doc_key-ac_doc_no ls_doc_key-fisc_year.
+
+*--- set the action decison outcome:
+  CASE cs_entity-action.
+
+    WHEN ac_action-approve.
+*---> APPROVE: decision outcome = approve
+      ls_cont-value = ac_wf_decision_key-approve.
+
+      zcl_fss_diap_workflow=>post_document(
+        EXPORTING
+          iv_document = ls_doc_key-ac_doc_no
+          iv_company = ls_doc_key-comp_code
+          iv_year = ls_doc_key-fisc_year
+          is_approval_entity = cs_entity ).
+
+    WHEN ac_action-reject.
+*---> REJECT: decision outcome = reject
+      ls_cont-value = ac_wf_decision_key-reject.
+
+      zcl_fss_diap_workflow=>reject_document(
+        EXPORTING
+          iv_document = ls_doc_key-ac_doc_no
+          iv_company = ls_doc_key-comp_code
+          iv_year = ls_doc_key-fisc_year
+          iv_reason = cs_entity-reason
+          is_approval_entity = cs_entity ).
+
+  ENDCASE.
+
+*--- if APPROVE or REJECT actioned then complete work item
+  IF ls_cont-value IS NOT INITIAL.
+
+*--- add decsion outcome to WF container
+    ls_cont-element = 'DECISIONOUTCOME'.
+    APPEND ls_cont TO lt_cont.
+
+*--- complete WF task
+    l_wi_id = cs_entity-approval_id.
+    CALL FUNCTION 'SAP_WAPI_WORKITEM_COMPLETE'
+      EXPORTING
+        workitem_id      = l_wi_id
+      IMPORTING
+        return_code      = l_subrc
+      TABLES
+        simple_container = lt_cont
+        message_struct   = lt_message_struct.
+
+    IF l_subrc <> 0.
+      READ TABLE lt_message_struct INTO ls_message_struct INDEX 1.
+      ls_textid-msgid = ls_message_struct-msgid.
+      ls_textid-msgno = ls_message_struct-msgno.
+      ls_textid-attr1 = ls_message_struct-msgv1.
+      ls_textid-attr2 = ls_message_struct-msgv2.
+      ls_textid-attr3 = ls_message_struct-msgv3.
+      ls_textid-attr4 = ls_message_struct-msgv4.
+      RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+        EXPORTING
+          textid = ls_textid.
+    ENDIF.
+
+  ENDIF.
+
+
+ENDMETHOD.
+
+
+METHOD appr_4000_get_entity.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Entity - Approval Type 4000 (Payment Request)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  16.08.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 16.08.2021 220977FKC RD2K921499 6000002476 MyFi Payment Requests: Initial Version
+* 15.02.2022 210983DY  RD2K922328 6000002650 MyFi Applications (March Release) - Populate
+*                                     Bulk Request Sequence to handle approval separately
+*-----------------------------------------------------------------------------------------
+
+  DATA:
+    l_workitem_id        TYPE sww_wiid.
+
+  l_workitem_id = cs_entity-approval_id.
+
+  get_fidoc(
+    EXPORTING
+      i_workitem_id     = l_workitem_id
+    CHANGING
+      cs_data           = cs_entity ).
+
+  IF NOT cs_entity-bulkreq_id IS INITIAL.
+    CALL FUNCTION 'RSSM_RANDOM_NUMBER_GET'
+      EXPORTING
+        i_stellenanzahl = '5'
+*       I_STARTNUMBER   =
+        i_iterationen   = '1'
+      IMPORTING
+        e_randomnumber  = cs_entity-bulreq_seq.
+  ENDIF.
+ENDMETHOD.
+
+
+method appr_4000_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approval Type 4000 (Payment Request)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  16.08.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 16.08.2021 220977FKC RD2K921499 6000002476 MyFi Payment Requests: Initial Version
+*-----------------------------------------------------------------------------------------
+
+  data:
+    lt_task_filter    type swrttask,
+    ls_task_filter    like line of lt_task_filter,
+    lt_status_filter  type swrtstatus,
+    ls_status_filter  like line of lt_status_filter,
+    l_return_code     type sysubrc,
+    lt_worklist       type standard table of swr_wihdr,
+    ls_worklist       like line of lt_worklist,
+    lt_message_struct type standard table of swr_mstruc,
+    ls_message_struct like line of lt_message_struct,
+    ls_select_option  like line of it_filter_select_options,
+    ls_selopt         type /iwbep/s_cod_select_option,
+    l_filter_pattern  type string,
+    ls_data           like line of et_data.
+
+*--- task type filter
+  ls_task_filter-wi_rh_task = ac_wf_task-payment_request.
+  append ls_task_filter to lt_task_filter.
+
+*--- status filter
+  ls_status_filter-wi_stat = ac_wf_status-ready.
+  append ls_status_filter to lt_status_filter.
+  ls_status_filter-wi_stat = ac_wf_status-started.
+  append ls_status_filter to lt_status_filter.
+
+*--- get workflow list for user
+  call function 'SAP_WAPI_CREATE_WORKLIST'
+    exporting
+      im_task_filter   = lt_task_filter
+      im_status_filter = lt_status_filter
+    importing
+      return_code      = l_return_code
+    tables
+      worklist         = lt_worklist
+      message_struct   = lt_message_struct.
+
+*--- filter pattern
+  read table it_filter_select_options into ls_select_option with key property = 'ApprovalId'.
+  if sy-subrc = 0.
+    read table ls_select_option-select_options into ls_selopt index 1.
+    if sy-subrc = 0.
+      if ls_selopt-low <> '**'.
+        l_filter_pattern = ls_selopt-low.
+      endif.
+    endif.
+  endif.
+
+*--- get journal details for workitem
+  loop at lt_worklist into ls_worklist.
+
+    clear ls_data.
+
+    get_fidoc(
+      exporting
+        i_workitem_id         = ls_worklist-wi_id
+        i_parent_workitem_id  = ls_worklist-wi_chckwi
+        i_filter_pattern      = l_filter_pattern
+      changing
+        cs_data               = ls_data ).
+
+    if ls_data is not initial.
+
+      if i_has_count = abap_true.
+        add 1 to e_count.
+      else.
+
+        if ( i_has_inlinecount = abap_true ) and ( i_top > 0 or i_skip > 0 ).
+          add 1 to e_inlinecount.
+        endif.
+
+        append ls_data to et_data.
+
+      endif.
+    endif.
+
+  endloop.
+
+*---
+  if ( i_has_inlinecount = abap_true ) and ( i_top = 0 and i_skip = 0 ).
+    e_inlinecount = lines( et_data ).
+  endif.
+
+endmethod.
+
+
+method appr_4100_execute_action.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Execute Action(s) - Approval Type 4100 (DTMO Tax Payment)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  17.06.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 17.06.2021 220977FKC RD2K921041 6000002359 Initial Version - DFG BAR 2021-11 DTMO MyFi
+*                                            Payments
+*-----------------------------------------------------------------------------------------
+
+  data:
+    ls_doc_key        type ty_document_key,
+    lt_cont           type standard table of swr_cont,
+    ls_cont           like line of lt_cont,
+    l_wi_id           type sww_wiid,
+    l_subrc           type sysubrc,
+    lt_message_struct type standard table of swr_mstruc,
+    ls_message_struct like line of lt_message_struct,
+    ls_textid         type scx_t100key.
+
+*--- doc key
+  split cs_entity-approval_key at '-' into ls_doc_key-comp_code
+  ls_doc_key-ac_doc_no ls_doc_key-fisc_year.
+
+*--- set the action decison outcome:
+  case cs_entity-action.
+
+    when ac_action-approve.
+*---> APPROVE: decision outcome = approve,
+      ls_cont-value = ac_wf_decision_key-approve.
+
+      zcl_fss_dtmo_workflow=>post_document(
+        exporting
+          iv_document = ls_doc_key-ac_doc_no
+          iv_company = ls_doc_key-comp_code
+          iv_year = ls_doc_key-fisc_year ).
+
+    when ac_action-reject.
+*---> REJECT: decision outcome = reject
+      ls_cont-value = ac_wf_decision_key-reject.
+
+      zcl_fss_dtmo_workflow=>reject_document(
+        exporting
+          iv_document = ls_doc_key-ac_doc_no
+          iv_company = ls_doc_key-comp_code
+          iv_year = ls_doc_key-fisc_year
+          iv_reason = cs_entity-reason ).
+
+  endcase.
+
+*--- if APPROVE or REJECT actioned then complete work item
+  if ls_cont-value is not initial.
+
+*--- add decsion outcome to WF container
+    ls_cont-element = 'DECISIONOUTCOME'.
+    append ls_cont to lt_cont.
+
+*--- complete WF task
+    l_wi_id = cs_entity-approval_id.
+    call function 'SAP_WAPI_WORKITEM_COMPLETE'
+      exporting
+        workitem_id      = l_wi_id
+      importing
+        return_code      = l_subrc
+      tables
+        simple_container = lt_cont
+        message_struct   = lt_message_struct.
+
+    if l_subrc <> 0.
+      read table lt_message_struct into ls_message_struct index 1.
+      ls_textid-msgid = ls_message_struct-msgid.
+      ls_textid-msgno = ls_message_struct-msgno.
+      ls_textid-attr1 = ls_message_struct-msgv1.
+      ls_textid-attr2 = ls_message_struct-msgv2.
+      ls_textid-attr3 = ls_message_struct-msgv3.
+      ls_textid-attr4 = ls_message_struct-msgv4.
+      raise exception type /iwbep/cx_mgw_busi_exception
+        exporting
+          textid = ls_textid.
+    endif.
+
+  endif.
+
+endmethod.
+
+
+method appr_4100_get_entity.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Entity - Approval Type 4100 (DTMO Tax Payment)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  17.06.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 17.06.2021 220977FKC RD2K921041 6000002359 Initial Version - DFG BAR 2021-11 DTMO MyFi
+*                                            Payments
+*-----------------------------------------------------------------------------------------
+
+  data:
+    l_workitem_id        type sww_wiid.
+
+  l_workitem_id = cs_entity-approval_id.
+
+  get_fidoc(
+    exporting
+      i_workitem_id     = l_workitem_id
+    changing
+      cs_data           = cs_entity ).
+
+endmethod.
+
+
+method appr_4100_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approval Type 4100 (DTMO Tax Payment) EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 17.06.2021 220977FKC RD2K921041 6000002359 Initial Version - DFG BAR 2021-11 DTMO MyFi
+*                                            Payments
+*-----------------------------------------------------------------------------------------
+
+  data:
+    lt_task_filter    type swrttask,
+    ls_task_filter    like line of lt_task_filter,
+    lt_status_filter  type swrtstatus,
+    ls_status_filter  like line of lt_status_filter,
+    l_return_code     type sysubrc,
+    lt_worklist       type standard table of swr_wihdr,
+    ls_worklist       like line of lt_worklist,
+    lt_message_struct type standard table of swr_mstruc,
+    ls_message_struct like line of lt_message_struct,
+    ls_select_option  like line of it_filter_select_options,
+    ls_selopt         type /iwbep/s_cod_select_option,
+    l_filter_pattern  type string,
+    ls_data           like line of et_data.
+
+*--- task type filter
+  ls_task_filter-wi_rh_task = ac_wf_task-tax_payment.
+  append ls_task_filter to lt_task_filter.
+
+*--- status filter
+  ls_status_filter-wi_stat = ac_wf_status-ready.
+  append ls_status_filter to lt_status_filter.
+  ls_status_filter-wi_stat = ac_wf_status-started.
+  append ls_status_filter to lt_status_filter.
+
+*--- get workflow list for user
+  call function 'SAP_WAPI_CREATE_WORKLIST'
+    exporting
+      im_task_filter   = lt_task_filter
+      im_status_filter = lt_status_filter
+    importing
+      return_code      = l_return_code
+    tables
+      worklist         = lt_worklist
+      message_struct   = lt_message_struct.
+
+*--- filter pattern
+  read table it_filter_select_options into ls_select_option with key property = 'ApprovalId'.
+  if sy-subrc = 0.
+    read table ls_select_option-select_options into ls_selopt index 1.
+    if sy-subrc = 0.
+      if ls_selopt-low <> '**'.
+        l_filter_pattern = ls_selopt-low.
+      endif.
+    endif.
+  endif.
+
+*--- get journal details for workitem
+  loop at lt_worklist into ls_worklist.
+
+    clear ls_data.
+
+    get_fidoc(
+      exporting
+        i_workitem_id         = ls_worklist-wi_id
+        i_parent_workitem_id  = ls_worklist-wi_chckwi
+        i_filter_pattern      = l_filter_pattern
+      changing
+        cs_data               = ls_data ).
+
+    if ls_data is not initial.
+
+      if i_has_count = abap_true.
+        add 1 to e_count.
+      else.
+
+        if ( i_has_inlinecount = abap_true ) and ( i_top > 0 or i_skip > 0 ).
+          add 1 to e_inlinecount.
+        endif.
+
+        append ls_data to et_data.
+
+      endif.
+    endif.
+
+  endloop.
+
+*---
+  if ( i_has_inlinecount = abap_true ) and ( i_top = 0 and i_skip = 0 ).
+    e_inlinecount = lines( et_data ).
+  endif.
+
+endmethod.
+
+
+method APPR_4200_GET_ENTITY.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Entity - Approval Type 4100 (DTMO Tax Payment)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  17.06.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 17.06.2021 220977FKC RD2K921041 6000002359 Initial Version - DFG BAR 2021-11 DTMO MyFi
+*                                            Payments
+*-----------------------------------------------------------------------------------------
+
+  data:
+    l_workitem_id        type sww_wiid.
+
+  l_workitem_id = cs_entity-approval_id.
+
+*  get_fidoc(
+*    exporting
+*      i_workitem_id     = l_workitem_id
+*    changing
+*      cs_data           = cs_entity ).
+
+endmethod.
+
+
+METHOD appr_4200_get_entityset.
+
+
+
+  DATA:
+    lt_task_filter    TYPE swrttask,
+    ls_task_filter    LIKE LINE OF lt_task_filter,
+    lt_status_filter  TYPE swrtstatus,
+    ls_status_filter  LIKE LINE OF lt_status_filter,
+    l_return_code     TYPE sysubrc,
+    lt_worklist       TYPE STANDARD TABLE OF swr_wihdr,
+    ls_worklist       LIKE LINE OF lt_worklist,
+    lt_message_struct TYPE STANDARD TABLE OF swr_mstruc,
+    ls_message_struct LIKE LINE OF lt_message_struct,
+    ls_select_option  LIKE LINE OF it_filter_select_options,
+    ls_selopt         TYPE /iwbep/s_cod_select_option,
+    l_filter_pattern  TYPE string,
+    lv_bulkreq        TYPE   zfss_diap_reqno,
+    ls_data           LIKE LINE OF et_data.
+
+*--- task type filter
+  ls_task_filter-wi_rh_task = ac_wf_task-payment_request.
+  APPEND ls_task_filter TO lt_task_filter.
+
+*--- status filter
+  ls_status_filter-wi_stat = ac_wf_status-ready.
+  APPEND ls_status_filter TO lt_status_filter.
+  ls_status_filter-wi_stat = ac_wf_status-started.
+  APPEND ls_status_filter TO lt_status_filter.
+
+*--- get workflow list for user
+  CALL FUNCTION 'SAP_WAPI_CREATE_WORKLIST'
+    EXPORTING
+      im_task_filter   = lt_task_filter
+      im_status_filter = lt_status_filter
+    IMPORTING
+      return_code      = l_return_code
+    TABLES
+      worklist         = lt_worklist
+      message_struct   = lt_message_struct.
+
+*--- filter pattern
+  READ TABLE it_filter_select_options INTO ls_select_option WITH KEY property = 'BulkreqId'.
+  IF sy-subrc = 0.
+    READ TABLE ls_select_option-select_options INTO ls_selopt INDEX 1.
+    IF sy-subrc = 0.
+      IF ls_selopt-low <> '**'.
+        l_filter_pattern = ls_selopt-low.
+        lv_bulkreq = l_filter_pattern.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+  SELECT SINGLE domvalue_l, ddtext
+          FROM dd07v
+          INTO ( @DATA(lv_apprvl_typ), @DATA(lv_apprvl_txt) ) "ls_data-approval_type_text
+          WHERE domname = 'ZFSS_APPR_TYPE'
+            AND ddlanguage = @sy-langu AND
+                domvalue_l = '4000'. "ls_data-approval_type.
+*--- get journal details for workitem
+  LOOP AT lt_worklist INTO ls_worklist.
+
+    CLEAR ls_data.
+
+    get_fidoc(
+      EXPORTING
+        i_workitem_id         = ls_worklist-wi_id
+        i_parent_workitem_id  = ls_worklist-wi_chckwi
+*        i_filter_pattern      = l_filter_pattern
+      CHANGING
+        cs_data               = ls_data ).
+
+    IF ls_data IS NOT INITIAL AND NOT ls_data-bulkreq_id IS INITIAL.
+
+      IF NOT lv_bulkreq IS INITIAL.
+        IF NOT lv_bulkreq = ls_data-bulkreq_id.
+          CONTINUE.
+        ENDIF.
+      ENDIF.
+*      eq lv_bulkreq.
+
+
+      ls_data-approval_type = '4000'.
+      ls_data-approval_type_text = lv_apprvl_txt.
+
+      CALL FUNCTION 'RSSM_RANDOM_NUMBER_GET'
+        EXPORTING
+          i_stellenanzahl = '5'
+*         I_STARTNUMBER   =
+          i_iterationen   = '1'
+        IMPORTING
+          e_randomnumber  = ls_data-bulreq_seq.
+
+      IF i_has_count = abap_true.
+        ADD 1 TO e_count.
+      ELSE.
+
+        IF ( i_has_inlinecount = abap_true ) AND ( i_top > 0 OR i_skip > 0 ).
+          ADD 1 TO e_inlinecount.
+        ENDIF.
+
+        APPEND ls_data TO et_data.
+
+      ENDIF.
+    ENDIF.
+
+  ENDLOOP.
+
+*---
+  IF ( i_has_inlinecount = abap_true ) AND ( i_top = 0 AND i_skip = 0 ).
+    e_inlinecount = lines( et_data ).
+  ENDIF.
+
+
+
+ENDMETHOD.
+
+
+  METHOD appr_4500_execute_action.
+
+    TYPES: BEGIN OF ty_document_key,
+             ac_doc_no TYPE belnr_d,
+             comp_code TYPE bukrs,
+             fisc_year TYPE gjahr,
+             travelid  TYPE dzuonr,
+           END OF ty_document_key .
+    DATA:
+      ls_doc_key        TYPE ty_document_key,
+      lt_cont           TYPE STANDARD TABLE OF swr_cont,
+      ls_cont           LIKE LINE OF lt_cont,
+      l_wi_id           TYPE sww_wiid,
+      l_subrc           TYPE sysubrc,
+      lt_message_struct TYPE STANDARD TABLE OF swr_mstruc,
+      ls_message_struct LIKE LINE OF lt_message_struct,
+      ls_textid         TYPE scx_t100key.
+
+*--- doc key
+    SPLIT cs_entity-approval_key AT '-' INTO ls_doc_key-comp_code
+    ls_doc_key-ac_doc_no ls_doc_key-fisc_year ls_doc_key-travelid.
+
+*--- set the action decison outcome:
+    CASE cs_entity-action.
+
+      WHEN ac_action-approve.
+*---> APPROVE: decision outcome = approve
+        ls_cont-value = ac_wf_decision_key-approve.
+
+        zcl_fss_atc_workflow=>post_document(
+          EXPORTING
+            iv_document = ls_doc_key-ac_doc_no
+            iv_company = ls_doc_key-comp_code
+            iv_year = ls_doc_key-fisc_year
+            iv_travelid = ls_doc_key-travelid
+            is_approval_entity = cs_entity ).
+
+      WHEN ac_action-reject.
+*---> REJECT: decision outcome = reject
+        ls_cont-value = ac_wf_decision_key-reject.
+
+        zcl_fss_atc_workflow=>reject_document(
+          EXPORTING
+            iv_document = ls_doc_key-ac_doc_no
+            iv_company = ls_doc_key-comp_code
+            iv_year = ls_doc_key-fisc_year
+            iv_travelid = ls_doc_key-travelid
+            iv_reason = cs_entity-reason
+            is_approval_entity = cs_entity ).
+
+    ENDCASE.
+
+*--- if APPROVE or REJECT actioned then complete work item
+    IF ls_cont-value IS NOT INITIAL.
+
+*--- add decsion outcome to WF container
+      ls_cont-element = 'DECISIONOUTCOME'.
+      APPEND ls_cont TO lt_cont.
+
+*--- complete WF task
+      l_wi_id = cs_entity-approval_id.
+      CALL FUNCTION 'SAP_WAPI_WORKITEM_COMPLETE'
+        EXPORTING
+          workitem_id      = l_wi_id
+        IMPORTING
+          return_code      = l_subrc
+        TABLES
+          simple_container = lt_cont
+          message_struct   = lt_message_struct.
+
+      IF l_subrc <> 0.
+        READ TABLE lt_message_struct INTO ls_message_struct INDEX 1.
+        ls_textid-msgid = ls_message_struct-msgid.
+        ls_textid-msgno = ls_message_struct-msgno.
+        ls_textid-attr1 = ls_message_struct-msgv1.
+        ls_textid-attr2 = ls_message_struct-msgv2.
+        ls_textid-attr3 = ls_message_struct-msgv3.
+        ls_textid-attr4 = ls_message_struct-msgv4.
+        RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+          EXPORTING
+            textid = ls_textid.
+      ENDIF.
+
+    ENDIF.
+
+  ENDMETHOD.
+
+
+  METHOD appr_4500_get_entity.
+
+    DATA:
+        l_workitem_id        TYPE sww_wiid.
+
+    l_workitem_id = cs_entity-approval_id.
+
+    get_atcdoc(
+    EXPORTING
+      i_workitem_id     = l_workitem_id
+    CHANGING
+      cs_data           = cs_entity ).
+
+  ENDMETHOD.
+
+
+  METHOD appr_4500_get_entityset.
+
+    DATA:
+      lt_task_filter    TYPE swrttask,
+      ls_task_filter    LIKE LINE OF lt_task_filter,
+      lt_status_filter  TYPE swrtstatus,
+      ls_status_filter  LIKE LINE OF lt_status_filter,
+      l_return_code     TYPE sysubrc,
+      lt_worklist       TYPE STANDARD TABLE OF swr_wihdr,
+      ls_worklist       LIKE LINE OF lt_worklist,
+      lt_message_struct TYPE STANDARD TABLE OF swr_mstruc,
+      ls_message_struct LIKE LINE OF lt_message_struct,
+      ls_select_option  LIKE LINE OF it_filter_select_options,
+      ls_selopt         TYPE /iwbep/s_cod_select_option,
+      l_filter_pattern  TYPE string,
+      ls_data           LIKE LINE OF et_data.
+
+*--- task type filter
+    ls_task_filter-wi_rh_task = ac_wf_task-atc_request.
+    APPEND ls_task_filter TO lt_task_filter.
+
+*--- status filter
+    ls_status_filter-wi_stat = ac_wf_status-ready.
+    APPEND ls_status_filter TO lt_status_filter.
+    ls_status_filter-wi_stat = ac_wf_status-started.
+    APPEND ls_status_filter TO lt_status_filter.
+
+*--- get workflow list for user
+    CALL FUNCTION 'SAP_WAPI_CREATE_WORKLIST'
+      EXPORTING
+        im_task_filter   = lt_task_filter
+        im_status_filter = lt_status_filter
+      IMPORTING
+        return_code      = l_return_code
+      TABLES
+        worklist         = lt_worklist
+        message_struct   = lt_message_struct.
+
+*--- filter pattern
+    READ TABLE it_filter_select_options INTO ls_select_option WITH KEY property = 'ApprovalId'.
+    IF sy-subrc = 0.
+      READ TABLE ls_select_option-select_options INTO ls_selopt INDEX 1.
+      IF sy-subrc = 0.
+        IF ls_selopt-low <> '**'.
+          l_filter_pattern = ls_selopt-low.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+*--- get journal details for workitem
+    LOOP AT lt_worklist INTO ls_worklist.
+
+      CLEAR ls_data.
+
+      get_atcdoc(
+        EXPORTING
+          i_workitem_id         = ls_worklist-wi_id
+          i_parent_workitem_id  = ls_worklist-wi_chckwi
+          i_filter_pattern      = l_filter_pattern
+        CHANGING
+          cs_data               = ls_data ).
+
+      IF ls_data IS NOT INITIAL.
+
+        IF i_has_count = abap_true.
+          ADD 1 TO e_count.
+        ELSE.
+
+          IF ( i_has_inlinecount = abap_true ) AND ( i_top > 0 OR i_skip > 0 ).
+            ADD 1 TO e_inlinecount.
+          ENDIF.
+
+          APPEND ls_data TO et_data.
+
+        ENDIF.
+      ENDIF.
+
+    ENDLOOP.
+
+*---
+    IF ( i_has_inlinecount = abap_true ) AND ( i_top = 0 AND i_skip = 0 ).
+      e_inlinecount = lines( et_data ).
+    ENDIF.
+
+  ENDMETHOD.
+
+
+  METHOD bulkrequests_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Approvals EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.11.2019
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.11.2019 220977FKC RD2K918562 6000001739 Initial Version
+* 19.04.2021 220977FKC RD2K920915 6000002342 DFG BAR 2021-10 MyFi Actuals Journals App approvals
+*-----------------------------------------------------------------------------------------
+
+    DATA:
+      lt_data            TYPE zcl_zedm_fss_appr_mpc=>tt_approval,
+      ls_data            LIKE LINE OF lt_data,
+      lt_appr_type       TYPE tt_appr_type,
+      ls_appr_type       LIKE LINE OF lt_appr_type,
+      l_appr_type_filter TYPE zfss_appr_type,
+      l_methodname       TYPE tmdir-methodname,
+      ls_select_option   LIKE LINE OF it_filter_select_options,
+      ls_selopt          TYPE /iwbep/s_cod_select_option,
+      l_count            TYPE i,
+      l_inlinecount      TYPE i,
+      l_top              TYPE i,
+      l_skip             TYPE i,
+      l_has_count        TYPE abap_bool,
+      l_has_inlinecount  TYPE abap_bool,
+      l_maxrows          TYPE i,
+      lt_sortorder       TYPE abap_sortorder_tab,
+      ls_sortorder       LIKE LINE OF lt_sortorder.
+
+*--- odata options (top, skip, count etc)
+    l_top             = io_tech_request_context->get_top( ).
+    l_skip            = io_tech_request_context->get_skip( ).
+    l_has_count       = io_tech_request_context->has_count( ).
+    l_has_inlinecount = io_tech_request_context->has_inlinecount( ).
+
+    IF ( l_top > 0 ).
+      l_maxrows = l_top + l_skip.
+    ENDIF.
+
+*--- osql where clause
+    "l_where_clause = io_tech_request_context->get_osql_where_clause_convert( ).
+
+*--- approval types
+    SELECT domvalue_l ddtext
+      FROM dd07v
+      INTO CORRESPONDING FIELDS OF TABLE lt_appr_type
+      WHERE domname = 'ZFSS_APPR_TYPE'
+        AND ddlanguage = sy-langu
+        AND domvalue_l = '4200'.
+
+*--- approval type filter
+    READ TABLE it_filter_select_options INTO ls_select_option WITH KEY property = 'ApprovalType'.
+    IF sy-subrc = 0.
+      READ TABLE ls_select_option-select_options INTO ls_selopt INDEX 1.
+      IF sy-subrc = 0.
+        IF ls_selopt-low <> '**'.
+          DELETE lt_appr_type WHERE domvalue_l <> ls_selopt-low.
+        ENDIF.
+      ENDIF.
+    ENDIF.
+
+*--- process approval types
+    LOOP AT lt_appr_type INTO ls_appr_type.
+
+*--- clear
+      CLEAR:
+        lt_data,
+        l_count,
+        l_inlinecount.
+
+*--- attempt method call
+      TRY.
+          l_methodname = 'APPR_' && ls_appr_type-domvalue_l && '_GET_ENTITYSET'.
+          TRANSLATE l_methodname TO UPPER CASE.
+
+          CALL METHOD (l_methodname)
+            EXPORTING
+              i_top                    = l_top
+              i_skip                   = l_skip
+              i_has_count              = l_has_count
+              i_has_inlinecount        = l_has_inlinecount
+              it_filter_select_options = it_filter_select_options
+            IMPORTING
+              et_data                  = lt_data
+              e_count                  = l_count
+              e_inlinecount            = l_inlinecount.
+
+*--- append data and counts
+          LOOP AT lt_data INTO ls_data.
+            ls_data-approval_type = ls_appr_type-domvalue_l.
+            ls_data-approval_type_text = ls_appr_type-ddtext.
+            APPEND ls_data TO et_entityset.
+          ENDLOOP.
+          ADD l_count TO es_response_context-count.
+          ADD l_inlinecount TO es_response_context-inlinecount.
+
+        CATCH cx_sy_dyn_call_illegal_method.
+*--- do nothing, method not implemeneted
+      ENDTRY.
+
+    ENDLOOP.
+
+*--- get the sort order
+    lt_sortorder = get_inttab_sortorder( io_tech_request_context ).
+    IF lt_sortorder IS INITIAL.
+      ls_sortorder-name = 'REQUESTED_ON'.
+      ls_sortorder-descending = abap_true.
+      APPEND ls_sortorder TO lt_sortorder.
+      ls_sortorder-name = 'REQUESTED_AT'.
+      ls_sortorder-descending = abap_true.
+      APPEND ls_sortorder TO lt_sortorder.
+    ENDIF.
+
+*--- sort
+    SORT et_entityset BY (lt_sortorder).
+
+
+
+  ENDMETHOD.
+
+
+METHOD get_atcdoc.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Helper method to get ATC Request
+*
+* AUTHOR:       Dathri Yellamarthy
+* CREATE DATE:  29.05.2024
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+*
+*-----------------------------------------------------------------------------------------
+
+  TYPES:
+    BEGIN OF ty_atc_key,
+      ac_doc_no TYPE belnr_d,
+      comp_code TYPE bukrs,
+      fisc_year TYPE gjahr,
+      travelid  TYPE dzuonr,
+    END OF ty_atc_key .
+
+  DATA:
+    l_return_code     TYPE sysubrc,
+    lt_message_struct TYPE STANDARD TABLE OF swr_mstruc,
+    ls_message_struct LIKE LINE OF lt_message_struct,
+    lt_cont           TYPE STANDARD TABLE OF swr_cont,
+    ls_cont           LIKE LINE OF lt_cont,
+    ls_textid         TYPE scx_t100key,
+    lt_objects        TYPE TABLE OF swr_obj_2,
+    ls_objects        LIKE LINE OF lt_objects,
+    ls_doc_key        TYPE ty_atc_key,
+    l_instid          TYPE swrsibfid,
+    ls_instid         LIKE LINE OF ar_instid,
+    ls_atc            TYPE ztfss_atc_submit,
+    l_bstat	          TYPE bstat_d.
+
+*--- lookup parent id
+  IF i_parent_workitem_id IS INITIAL.
+    SELECT SINGLE wi_chckwi
+      FROM swwwihead
+      INTO i_parent_workitem_id
+      WHERE wi_id = i_workitem_id.
+  ENDIF.
+
+*--- workflow data
+  CALL FUNCTION 'SAP_WAPI_READ_CONTAINER'
+    EXPORTING
+      workitem_id      = i_parent_workitem_id
+      buffered_access  = abap_false
+    IMPORTING
+      return_code      = l_return_code
+    TABLES
+      simple_container = lt_cont
+      message_struct   = lt_message_struct.
+
+  IF l_return_code <> 0.
+    READ TABLE lt_message_struct INTO ls_message_struct INDEX 1.
+    ls_textid-msgid = ls_message_struct-msgid.
+    ls_textid-msgno = ls_message_struct-msgno.
+    ls_textid-attr1 = ls_message_struct-msgv1.
+    ls_textid-attr2 = ls_message_struct-msgv2.
+    ls_textid-attr3 = ls_message_struct-msgv3.
+    ls_textid-attr4 = ls_message_struct-msgv4.
+    RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+      EXPORTING
+        textid = ls_textid.
+  ENDIF.
+
+*--- exclude if initiator same as curr user or curr user excluded
+  LOOP AT lt_cont INTO ls_cont
+  WHERE element = '_WF_INITIATOR' OR element = 'ACTIVITY_EXCLUDED_AGENTS'.
+    IF ls_cont-value+2 = sy-uname.
+      RETURN.
+    ENDIF.
+  ENDLOOP.
+
+*--- get the FI object
+  CALL FUNCTION 'SAP_WAPI_GET_OBJECTS'
+    EXPORTING
+      workitem_id    = i_parent_workitem_id
+      language       = sy-langu
+    IMPORTING
+      return_code    = l_return_code
+    TABLES
+      objects_2      = lt_objects
+      message_struct = lt_message_struct.
+  IF l_return_code <> 0.
+    READ TABLE lt_message_struct INTO ls_message_struct INDEX 1.
+    ls_textid-msgid = ls_message_struct-msgid.
+    ls_textid-msgno = ls_message_struct-msgno.
+    ls_textid-attr1 = ls_message_struct-msgv1.
+    ls_textid-attr2 = ls_message_struct-msgv2.
+    ls_textid-attr3 = ls_message_struct-msgv3.
+    ls_textid-attr4 = ls_message_struct-msgv4.
+    RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+      EXPORTING
+        textid = ls_textid.
+  ENDIF.
+
+*--- get fi doc key
+  LOOP AT lt_objects INTO ls_objects
+  WHERE typeid = 'ZCL_FSS_ATC_WORKFLOW'.
+    IF strlen( ls_objects-instid ) >= 18.
+      ls_doc_key = l_instid = ls_objects-instid.
+      DATA(l_typeid) = ls_objects-typeid.
+      EXIT.
+    ENDIF.
+  ENDLOOP.
+  IF sy-subrc = 4.
+    RETURN.
+  ENDIF.
+
+*--- handling for specific types
+*--- (1) AP docs: exit if the doc is not in awaiting PRF status
+*  CASE l_typeid.
+*    WHEN 'ZCL_FSS_DIAP_WORKFLOW'.
+*      DATA(lv_prf_awaiting) = zcl_fss_inv_utilities=>is_prf_completed(
+*        iv_belnr = ls_doc_key-ac_doc_no
+*        iv_doctype = '06' ).
+*      IF lv_prf_awaiting NE abap_true.
+*        RETURN.
+*      ENDIF.
+*  ENDCASE.
+
+*--- filter pattern
+  IF i_filter_pattern IS INITIAL.
+    i_filter_pattern = '*'.
+  ENDIF.
+
+*--- check if id matches filter pattern
+  IF l_instid CP i_filter_pattern.
+
+*--- only add the doc only once
+    IF ar_instid IS INITIAL
+    OR l_instid NOT IN ar_instid.
+
+*--- save doc number
+      ls_instid-sign = rs_c_range_sign-including.
+      ls_instid-option = rs_c_range_opt-equal.
+      ls_instid-low = l_instid.
+      APPEND ls_instid TO ar_instid.
+
+* Check doc status
+      SELECT SINGLE bstat
+              FROM bkpf
+              INTO l_bstat WHERE bukrs = ls_doc_key-comp_code
+                AND belnr = ls_doc_key-ac_doc_no
+                AND gjahr = ls_doc_key-fisc_year.
+      CHECK l_bstat NE 'Z'.
+      SELECT SINGLE travelid FROM ztfss_atc_submit INTO @DATA(lv_travelid) WHERE comp_code = @ls_doc_key-comp_code AND
+             ac_doc_no = @ls_doc_key-ac_doc_no AND
+             fisc_year = @ls_doc_key-fisc_year.
+      IF sy-subrc IS INITIAL.
+
+        CONDENSE lv_travelid.
+
+      ENDIF.
+*--- get doc details:
+*--- object values
+      cs_data-approval_id = i_workitem_id.
+      cs_data-approval_id_title = 'ATC Request'.
+      cs_data-approval_key = |{ ls_doc_key-comp_code }-{ ls_doc_key-ac_doc_no }-{ ls_doc_key-fisc_year }-{ lv_travelid } |.
+
+*--- requested by user id
+      READ TABLE lt_cont INTO ls_cont
+        WITH KEY element = '_WF_INITIATOR'.
+      IF sy-subrc EQ 0 AND strlen( ls_cont-value ) > 2.
+        cs_data-requested_by = ls_cont-value+2(12).
+      ENDIF.
+
+*--- requested by name
+      READ TABLE lt_cont INTO ls_cont
+        WITH KEY element = 'REQUESTOR_NAME'.
+      IF sy-subrc EQ 0.
+        cs_data-requested_by_name = ls_cont-value.
+      ENDIF.
+
+      IF cs_data-requested_by_name IS INITIAL.
+        cs_data-requested_by_name = cs_data-requested_by.
+      ENDIF.
+
+*--- created date and time
+      SELECT SINGLE wi_cd wi_ct
+        FROM swwwihead
+        INTO (cs_data-requested_on, cs_data-requested_at)
+        WHERE wi_id = i_parent_workitem_id.
+
+      IF NOT ls_doc_key-travelid IS INITIAL.
+        SELECT SINGLE * FROM ztfss_atc_submit INTO @ls_atc WHERE comp_code = @ls_doc_key-comp_code AND
+             ac_doc_no = @ls_doc_key-ac_doc_no AND
+             fisc_year = @ls_doc_key-fisc_year AND
+              travelid = @ls_doc_key-travelid.
+      ELSE.
+        SELECT SINGLE * FROM ztfss_atc_submit INTO @ls_atc WHERE comp_code = @ls_doc_key-comp_code AND
+            ac_doc_no = @ls_doc_key-ac_doc_no AND
+            fisc_year = @ls_doc_key-fisc_year.
+
+      ENDIF.
+
+
+
+      IF sy-subrc IS INITIAL.
+        cs_data-currency = 'AUD'."ls_atc-doccurrency.
+        IF ls_atc-isconfirmap = abap_true.
+          cs_data-amount = ls_atc-miamount - ls_atc-mibudget.
+        ELSEIF ls_atc-isconfirmar = abap_true..
+          cs_data-amount = ls_atc-mibudget - ls_atc-miamount.
+        ELSE.
+        ENDIF.
+
+        CALL FUNCTION 'CURRENCY_AMOUNT_SAP_TO_BAPI'
+          EXPORTING
+            currency    = cs_data-currency
+            sap_amount  = cs_data-amount
+          IMPORTING
+            bapi_amount = cs_data-amount.
+      ENDIF.
+
+*--- approval status (ready if parked)
+      IF ls_atc-status = '30'.
+        cs_data-is_approved = abap_false.
+        cs_data-ready_for_approval = abap_true.
+      ELSE. "IF l_bstat = 'V'.
+        cs_data-ready_for_approval = abap_false.
+      ENDIF.
+
+* Get Bulk ReqNo from container
+*      READ TABLE lt_cont INTO ls_cont
+*             WITH KEY element = 'BULK_REQ'.
+*      IF sy-subrc EQ 0.
+*        cs_data-bulkreq_id = ls_cont-value.
+*      ENDIF.
+
+
+    ENDIF.
+  ENDIF.
+
+ENDMETHOD.
+
+
+method get_emp_name.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Employee Name from HR Master Record
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.11.2019
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.11.2019 220977FKC RD2K918562 6000001739 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  data:
+    l_vorna type pad_vorna,
+    l_titel type titel.
+
+*--- name from employee record
+  select single nachn vorna titel
+    from pa0002
+    into (e_surname, l_vorna, l_titel)
+    where pernr = i_pernr
+      and begda le sy-datum
+      and endda ge sy-datum.
+  if sy-subrc = 0.
+    concatenate l_titel e_surname into e_name_med separated by space.
+    concatenate l_titel l_vorna e_surname into e_name_long separated by space.
+  else.
+    e_name_med = i_pernr.
+    e_name_long = i_pernr.
+  endif.
+
+endmethod.
+
+
+method get_eset_mmdoc.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Helper method to get Approval Type MM (OA & PO) EntitySet Data
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  20.05.2020
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 20.05.2020 220977FKC RD2K919210 6000001863 MyFi Purchasing Release 2
+* 29.05.2020 070667JPS RD2K919078 6000001863 MyFi Purchasing Release 2
+* 18.09.2020 290977SCN RD2K919977 6000002096 MyFi Purchasing (Release 2.2)
+*-----------------------------------------------------------------------------------------
+
+  data:
+    lt_worklist       type standard table of swr_wihdr,
+    ls_worklist       like line of lt_worklist,
+    lt_status_filter  type swrtstatus,
+    ls_status_filter  like line of lt_status_filter,
+    l_return_code     type sysubrc,
+    lt_message_struct type standard table of swr_mstruc,
+    ls_message_struct like line of lt_message_struct,
+    ls_textid         type scx_t100key,
+    ls_select_option  like line of it_filter_select_options,
+    ls_selopt         type /iwbep/s_cod_select_option,
+    l_filter_pattern  type string,
+    ls_data           like line of et_data.
+
+*--- status filter
+  ls_status_filter-wi_stat = ac_wf_status-ready.
+  append ls_status_filter to lt_status_filter.
+  ls_status_filter-wi_stat = ac_wf_status-started.
+  append ls_status_filter to lt_status_filter.
+
+*--- get workflow list for user
+  call function 'SAP_WAPI_CREATE_WORKLIST'
+    exporting
+      im_task_filter   = it_task_filter
+      im_status_filter = lt_status_filter
+    importing
+      return_code      = l_return_code
+    tables
+      worklist         = lt_worklist
+      message_struct   = lt_message_struct.
+
+  if l_return_code <> 0 and lt_worklist is initial.
+    exit.
+  endif.
+
+*--- sort by work item
+  sort lt_worklist by wi_id descending.
+
+*--- filter
+  read table it_filter_select_options into ls_select_option with key property = 'ApprovalId'.
+  if sy-subrc = 0.
+    read table ls_select_option-select_options into ls_selopt index 1.
+    if sy-subrc = 0.
+      if ls_selopt-low <> '**'.
+        l_filter_pattern = ls_selopt-low.
+      endif.
+    endif.
+  endif.
+
+*--- get contract details for workitem
+  loop at lt_worklist into ls_worklist.
+
+    clear ls_data.
+    get_mmdoc(
+      exporting
+        i_workitem_id = ls_worklist-wi_chckwi
+        i_filter_pattern = l_filter_pattern
+      CHANGING
+        cs_data = ls_data ).
+
+    if ls_data is not initial.
+
+      if i_has_count = abap_true.
+        add 1 to e_count.
+      else.
+
+        if ( i_has_inlinecount = abap_true ) and ( i_top > 0 or i_skip > 0 ).
+          add 1 to e_inlinecount.
+        endif.
+
+*--- append the line
+        append ls_data to et_data.
+
+      endif.
+    endif.
+
+  endloop.
+
+*---
+  if ( i_has_inlinecount = abap_true ) and ( i_top = 0 and i_skip = 0 ).
+    e_inlinecount = lines( et_data ).
+  endif.
+
+endmethod.
+
+
+method get_eset_reimb.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Reimbursement (Single or Multi-Claim) EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  09.01.2020
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 09.01.2020 220977FKC RD2K918741 6000001739 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  data:
+    ls_select_option like line of it_filter_select_options,
+    ls_selopt        type /iwbep/s_cod_select_option,
+    l_filter_pattern type string,
+    l_where_clause   type string,
+    l_reqid          type numc10,
+    lt_req           type standard table of ztfss_req,
+    ls_req           like line of lt_req,
+    ls_data          like line of et_data.
+
+  read table it_filter_select_options into ls_select_option with key property = 'ApprovalId'.
+  if sy-subrc = 0.
+    read table ls_select_option-select_options into ls_selopt index 1.
+    if sy-subrc = 0.
+      if ls_selopt-low <> '**'.
+        l_filter_pattern = ls_selopt-low.
+      endif.
+    endif.
+  endif.
+
+  if l_filter_pattern is initial.
+    l_filter_pattern = '*'.
+  endif.
+
+*--- setup where clauses for multi requests
+  add_to_where_clause(
+    exporting
+      i_add_filter_field_name  = 'APPROVER_ID'
+      i_add_filter_field_value1 = sy-uname
+    changing
+      c_where_clause           = l_where_clause ).
+
+  add_to_where_clause(
+    exporting
+      i_add_filter_field_name  = 'PAY_CAT'
+      i_add_filter_field_value1 = i_paycat
+    changing
+      c_where_clause           = l_where_clause ).
+
+  add_to_where_clause(
+    exporting
+      i_add_filter_field_name  = 'STATUS'
+      i_add_filter_field_value1 =  zcl_zedm_fss_dpc_ext=>ac_status-submitted
+      i_add_filter_field_value2 =  zcl_zedm_fss_dpc_ext=>ac_status-posting_failed
+    changing
+      c_where_clause           = l_where_clause ).
+
+*--- get the data
+  select request_id status requester_id requester_pernr req_chdate req_chtime total_val waers xblnr pay_cat
+    from ztfss_req
+    into corresponding fields of table lt_req
+    where (l_where_clause).
+
+*--- additional processes if data
+  loop at lt_req into ls_req.
+    l_reqid = ls_req-request_id.
+
+    if l_reqid cp l_filter_pattern.
+      clear ls_data.
+
+      ls_data-approval_id_title = 'Request ID'.
+
+      get_emp_name(
+        exporting
+          i_pernr = ls_req-requester_pernr
+        importing
+            e_name_long = ls_data-requested_by_name ).
+
+      if ls_req-status = zcl_zedm_fss_dpc_ext=>ac_status-submitted
+      or ls_req-status = zcl_zedm_fss_dpc_ext=>ac_status-posting_failed.
+        ls_data-ready_for_approval = abap_true.
+      elseif ls_req-status <> zcl_zedm_fss_dpc_ext=>ac_status-draft.
+        ls_data-is_approved = abap_true.
+      endif.
+
+      ls_data-approval_id = ls_req-request_id.
+      ls_data-approval_key = ls_req-request_id.
+      ls_data-requested_on = ls_req-req_chdate.
+      ls_data-requested_at = ls_req-req_chtime.
+      ls_data-requested_by = ls_req-requester_id.
+      ls_data-amount = ls_req-total_val.
+      if ls_req-waers is initial.
+        ls_req-waers = 'AUD'.
+      endif.
+      ls_data-currency = ls_req-waers.
+      append ls_data to et_data.
+    endif.
+
+  endloop.
+
+  if i_has_count = abap_true.
+    e_count = lines( et_data ).
+  endif.
+
+  if i_has_inlinecount = abap_true.
+    e_inlinecount = lines( lt_req ).
+  endif.
+
+endmethod.
+
+
+METHOD get_fidoc.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Helper method to get FI doc data
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.04.2021 220977FKC RD2K920915 6000002342 Initial version: DFG BAR 2021-10 MyFi Actuals
+*                                            Journals App approvals
+*-----------------------------------------------------------------------------------------
+
+  DATA:
+    l_return_code     TYPE sysubrc,
+    lt_message_struct TYPE STANDARD TABLE OF swr_mstruc,
+    ls_message_struct LIKE LINE OF lt_message_struct,
+    lt_cont           TYPE STANDARD TABLE OF swr_cont,
+    ls_cont           LIKE LINE OF lt_cont,
+    ls_textid         TYPE scx_t100key,
+    lt_objects        TYPE TABLE OF swr_obj_2,
+    ls_objects        LIKE LINE OF lt_objects,
+    ls_doc_key        TYPE ty_document_key,
+    l_instid          TYPE swrsibfid,
+    ls_instid         LIKE LINE OF ar_instid,
+    l_bstat	          TYPE bstat_d.
+
+*--- lookup parent id
+  IF i_parent_workitem_id IS INITIAL.
+    SELECT SINGLE wi_chckwi
+      FROM swwwihead
+      INTO i_parent_workitem_id
+      WHERE wi_id = i_workitem_id.
+  ENDIF.
+
+*--- workflow data
+  CALL FUNCTION 'SAP_WAPI_READ_CONTAINER'
+    EXPORTING
+      workitem_id      = i_parent_workitem_id
+      buffered_access  = abap_false
+    IMPORTING
+      return_code      = l_return_code
+    TABLES
+      simple_container = lt_cont
+      message_struct   = lt_message_struct.
+
+  IF l_return_code <> 0.
+    READ TABLE lt_message_struct INTO ls_message_struct INDEX 1.
+    ls_textid-msgid = ls_message_struct-msgid.
+    ls_textid-msgno = ls_message_struct-msgno.
+    ls_textid-attr1 = ls_message_struct-msgv1.
+    ls_textid-attr2 = ls_message_struct-msgv2.
+    ls_textid-attr3 = ls_message_struct-msgv3.
+    ls_textid-attr4 = ls_message_struct-msgv4.
+    RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+      EXPORTING
+        textid = ls_textid.
+  ENDIF.
+
+*--- exclude if initiator same as curr user or curr user excluded
+  LOOP AT lt_cont INTO ls_cont
+  WHERE element = '_WF_INITIATOR' OR element = 'ACTIVITY_EXCLUDED_AGENTS'.
+    IF ls_cont-value+2 = sy-uname.
+      RETURN.
+    ENDIF.
+  ENDLOOP.
+
+*--- get the FI object
+  CALL FUNCTION 'SAP_WAPI_GET_OBJECTS'
+    EXPORTING
+      workitem_id    = i_parent_workitem_id
+      language       = sy-langu
+    IMPORTING
+      return_code    = l_return_code
+    TABLES
+      objects_2      = lt_objects
+      message_struct = lt_message_struct.
+  IF l_return_code <> 0.
+    READ TABLE lt_message_struct INTO ls_message_struct INDEX 1.
+    ls_textid-msgid = ls_message_struct-msgid.
+    ls_textid-msgno = ls_message_struct-msgno.
+    ls_textid-attr1 = ls_message_struct-msgv1.
+    ls_textid-attr2 = ls_message_struct-msgv2.
+    ls_textid-attr3 = ls_message_struct-msgv3.
+    ls_textid-attr4 = ls_message_struct-msgv4.
+    RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+      EXPORTING
+        textid = ls_textid.
+  ENDIF.
+
+*--- get fi doc key
+  LOOP AT lt_objects INTO ls_objects
+  WHERE typeid = 'ZCL_FSS_JNL'
+  OR typeid = 'ZCL_FSS_DTMO_WORKFLOW'
+  OR typeid = 'ZCL_FSS_ATC_WORKFLOW'
+  OR typeid = 'ZCL_FSS_DIAP_WORKFLOW'.
+    IF strlen( ls_objects-instid ) >= 18.
+      ls_doc_key = l_instid = ls_objects-instid.
+      DATA(l_typeid) = ls_objects-typeid.
+      EXIT.
+    ENDIF.
+  ENDLOOP.
+  IF sy-subrc = 4.
+    RETURN.
+  ENDIF.
+
+*--- handling for specific types
+*--- (1) AP docs: exit if the doc is not in awaiting PRF status
+  CASE l_typeid.
+    WHEN 'ZCL_FSS_DIAP_WORKFLOW'.
+      DATA(lv_prf_awaiting) = zcl_fss_inv_utilities=>is_prf_completed(
+        iv_belnr = ls_doc_key-ac_doc_no
+        iv_doctype = '06' ).
+      IF lv_prf_awaiting NE abap_true.
+        RETURN.
+      ENDIF.
+  ENDCASE.
+
+*--- filter pattern
+  IF i_filter_pattern IS INITIAL.
+    i_filter_pattern = '*'.
+  ENDIF.
+
+*--- check if id matches filter pattern
+  IF l_instid CP i_filter_pattern.
+
+*--- only add the doc only once
+    IF ar_instid IS INITIAL
+    OR l_instid NOT IN ar_instid.
+
+*--- save doc number
+      ls_instid-sign = rs_c_range_sign-including.
+      ls_instid-option = rs_c_range_opt-equal.
+      ls_instid-low = l_instid.
+      APPEND ls_instid TO ar_instid.
+
+* Check doc status
+      SELECT SINGLE bstat
+              FROM bkpf
+              INTO l_bstat WHERE bukrs = ls_doc_key-comp_code
+                AND belnr = ls_doc_key-ac_doc_no
+                AND gjahr = ls_doc_key-fisc_year.
+      CHECK l_bstat NE 'Z'.
+*--- get doc details:
+*--- object values
+      cs_data-approval_id = i_workitem_id.
+      cs_data-approval_id_title = 'Document'.
+      cs_data-approval_key = |{ ls_doc_key-comp_code }-{ ls_doc_key-ac_doc_no }-{ ls_doc_key-fisc_year }|.
+
+*--- requested by user id
+      READ TABLE lt_cont INTO ls_cont
+        WITH KEY element = '_WF_INITIATOR'.
+      IF sy-subrc EQ 0 AND strlen( ls_cont-value ) > 2.
+        cs_data-requested_by = ls_cont-value+2(12).
+      ENDIF.
+
+*--- requested by name
+      READ TABLE lt_cont INTO ls_cont
+        WITH KEY element = 'REQUESTOR_NAME'.
+      IF sy-subrc EQ 0.
+        cs_data-requested_by_name = ls_cont-value.
+      ENDIF.
+
+      IF cs_data-requested_by_name IS INITIAL.
+        cs_data-requested_by_name = cs_data-requested_by.
+      ENDIF.
+
+*--- created date and time
+      SELECT SINGLE wi_cd wi_ct
+        FROM swwwihead
+        INTO (cs_data-requested_on, cs_data-requested_at)
+        WHERE wi_id = i_parent_workitem_id.
+
+      SELECT SINGLE waers bstat
+        FROM bkpf
+        INTO (cs_data-currency, l_bstat)
+        WHERE bukrs = ls_doc_key-comp_code
+          AND belnr = ls_doc_key-ac_doc_no
+          AND gjahr = ls_doc_key-fisc_year.
+      IF sy-subrc = 0.
+        cs_data-amount = get_fidoc_amt(
+          i_bukrs = ls_doc_key-comp_code
+          i_belnr = ls_doc_key-ac_doc_no
+          i_gjahr = ls_doc_key-fisc_year
+          i_bstat = l_bstat ).
+        CALL FUNCTION 'CURRENCY_AMOUNT_SAP_TO_BAPI'
+          EXPORTING
+            currency    = cs_data-currency
+            sap_amount  = cs_data-amount
+          IMPORTING
+            bapi_amount = cs_data-amount.
+      ENDIF.
+
+*--- approval status (ready if parked)
+      IF l_bstat IS INITIAL.
+        cs_data-is_approved = abap_true.
+      ELSEIF l_bstat = 'V'.
+        cs_data-ready_for_approval = abap_true.
+      ENDIF.
+
+* Get Bulk ReqNo from container
+      READ TABLE lt_cont INTO ls_cont
+             WITH KEY element = 'BULK_REQ'.
+      IF sy-subrc EQ 0.
+        cs_data-bulkreq_id = ls_cont-value.
+      ENDIF.
+
+
+    ENDIF.
+  ENDIF.
+
+ENDMETHOD.
+
+
+method get_fidoc_amt.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Helper method to get FI doc amounts
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.04.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.04.2021 220977FKC RD2K920915 6000002342 Initial version: DFG BAR 2021-10 MyFi Actuals
+*                                            Journals App approvals
+*-----------------------------------------------------------------------------------------
+
+  data:
+    lt_amount type standard table of ty_document_amount,
+    ls_amount like line of lt_amount.
+
+*---
+  if i_bstat = 'V'.
+    select wrbtr shkzg "Can't use SUM on a pooled table
+      from vbsegs
+      into corresponding fields of table lt_amount
+      where ausbk = i_bukrs
+        and belnr = i_belnr
+        and gjahr = i_gjahr.
+  else.
+    select wrbtr shkzg "Can't use SUM on a pooled table
+      from bseg
+      into corresponding fields of table lt_amount
+      where bukrs = i_bukrs
+        and belnr = i_belnr
+        and gjahr = i_gjahr.
+  endif.
+
+*---
+  loop at lt_amount into ls_amount.
+    if ls_amount-shkzg = 'S'.
+      add ls_amount-wrbtr to r_amount.
+    else.
+      if i_bstat = 'V'.
+        subtract ls_amount-wrbtr from r_amount.
+      endif.
+    endif.
+  endloop.
+
+endmethod.
+
+
+method get_inttab_sortorder.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Internal Table Sort Order from OData Request Context
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.11.2019
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.11.2019 220977FKC RD2K918562 6000001739 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  data:
+    ls_sortorder like line of rt_sortorder,
+    lt_orderby   type /iwbep/t_mgw_tech_order,
+    ls_orderby   type /iwbep/s_mgw_tech_order.
+
+  lt_orderby = io_tech_request_context->get_orderby( ).
+  loop at lt_orderby into ls_orderby.
+    clear ls_sortorder.
+    if ls_orderby-property is not initial.
+      ls_sortorder-name = ls_orderby-property.
+    elseif ls_orderby-property_path is not initial.
+      ls_sortorder-name = ls_orderby-property_path.
+    endif.
+    if ls_orderby-order eq 'desc'.
+      ls_sortorder-descending = abap_true.
+    else.
+      ls_sortorder-descending = abap_false.
+    endif.
+    if ls_sortorder-name is not initial.
+      append ls_sortorder to rt_sortorder.
+    endif.
+  endloop.
+
+endmethod.
+
+
+METHOD get_mmdoc.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Helper method to get Approval Type MM (OA & PO) EntitySet Data
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  20.05.2020
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 20.05.2020 220977FKC RD2K919210 6000001863 MyFi Purchasing Release 2
+* 29.05.2020 070667JPS RD2K919078 6000001863 MyFi Purchasing Release 2
+* 18.09.2020 290977SCN RD2K919977 6000002096 MyFi Purchasing (Release 2.2)
+* 29/03/22 210983DY RD2K922546   S 6000002692: MyFi Applications (May Release)
+*                              Additional Logic to handle Returns Item for PO
+*-----------------------------------------------------------------------------------------
+
+  DATA:
+    l_return_code     TYPE sysubrc,
+    lt_cont           TYPE STANDARD TABLE OF swr_cont,
+    ls_cont           LIKE LINE OF lt_cont,
+    lt_message_struct TYPE STANDARD TABLE OF swr_mstruc,
+    ls_message_struct LIKE LINE OF lt_message_struct,
+    ls_textid         TYPE scx_t100key,
+    l_is_oa           TYPE abap_bool,
+    l_is_po           TYPE abap_bool,
+    lt_ekpo           TYPE STANDARD TABLE OF ty_ekpo,
+    ls_ekpo           LIKE LINE OF lt_ekpo,
+    l_ebeln           TYPE ebeln,
+    l_ktwrt           TYPE ktwrt,
+    l_frgke	          TYPE frgke,
+    ls_ebeln          LIKE LINE OF ar_ebeln.
+
+*--- workflow data
+  CALL FUNCTION 'SAP_WAPI_READ_CONTAINER'
+    EXPORTING
+      workitem_id      = i_workitem_id
+      buffered_access  = abap_false
+    IMPORTING
+      return_code      = l_return_code
+    TABLES
+      simple_container = lt_cont
+      message_struct   = lt_message_struct.
+  IF l_return_code <> 0.
+    READ TABLE lt_message_struct INTO ls_message_struct INDEX 1.
+    ls_textid-msgid = ls_message_struct-msgid.
+    ls_textid-msgno = ls_message_struct-msgno.
+    ls_textid-attr1 = ls_message_struct-msgv1.
+    ls_textid-attr2 = ls_message_struct-msgv2.
+    ls_textid-attr3 = ls_message_struct-msgv3.
+    ls_textid-attr4 = ls_message_struct-msgv4.
+    RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+      EXPORTING
+        textid = ls_textid.
+  ENDIF.
+  READ TABLE lt_cont INTO ls_cont WITH KEY element = 'DELEGATE'.
+
+  IF ls_cont-value+2 NE sy-uname.
+    RETURN.
+  ENDIF.
+
+  CLEAR:
+    l_is_oa,
+    l_is_po.
+
+*--- OA or PO ...
+  READ TABLE lt_cont INTO ls_cont
+    WITH KEY element = 'BUS2014'.
+  IF sy-subrc = 0.
+    l_is_oa = abap_true.
+    IF strlen( ls_cont-value ) > 20.
+      l_ebeln = ls_cont-value+20(10).
+    ENDIF.
+  ELSE.
+    READ TABLE lt_cont INTO ls_cont
+      WITH KEY element = 'BUS2012'.
+    IF sy-subrc = 0.
+      l_is_po = abap_true.
+      IF strlen( ls_cont-value ) > 20.
+        l_ebeln = ls_cont-value+20(10).
+      ENDIF.
+    ELSE.
+      RETURN.
+    ENDIF.
+  ENDIF.
+
+*--- filter pattern
+  IF i_filter_pattern IS INITIAL.
+    i_filter_pattern = '*'.
+  ENDIF.
+
+*--- check if contract matches where clause and is awaiting approval
+  IF l_ebeln CP i_filter_pattern.
+
+*--- only add the contract once
+    IF ar_ebeln IS INITIAL
+    OR l_ebeln NOT IN ar_ebeln.
+
+*--- save PO number
+      ls_ebeln-sign = rs_c_range_sign-including.
+      ls_ebeln-option = rs_c_range_opt-equal.
+      ls_ebeln-low = l_ebeln.
+      APPEND ls_ebeln TO ar_ebeln.
+
+*--- get PO details:
+*--- object values
+      cs_data-approval_id = i_workitem_id.
+      cs_data-approval_id_title = 'Number'.
+      cs_data-approval_key = l_ebeln.
+
+*--- lookup requested by user ID
+      READ TABLE lt_cont INTO ls_cont
+        WITH KEY element = 'REQUESTOR_USERID'.
+      IF sy-subrc EQ 0 AND ls_cont-value(2) EQ 'US'.
+        cs_data-requested_by = ls_cont-value+2.
+      ELSE.
+        READ TABLE lt_cont INTO ls_cont
+          WITH KEY element = 'REQUESTOR_USER'.
+        IF sy-subrc EQ 0 AND strlen( ls_cont-value ) > 20.
+          cs_data-requested_by = ls_cont-value+20(12).
+        ENDIF.
+      ENDIF.
+*--- requested by name
+      READ TABLE lt_cont INTO ls_cont
+        WITH KEY element = 'REQUESTOR_NAME'.
+      IF sy-subrc = 0.
+        cs_data-requested_by_name = ls_cont-value.
+      ENDIF.
+
+*--- created date and time
+      SELECT SINGLE wi_cd wi_ct
+        FROM swwwihead
+        INTO (cs_data-requested_on, cs_data-requested_at)
+        WHERE wi_id = i_workitem_id.
+
+*--- OA handling
+      IF l_is_oa = abap_true.
+        SELECT SINGLE waers ktwrt frgke
+          FROM ekko
+          INTO (cs_data-currency, l_ktwrt, l_frgke)
+          WHERE ebeln = l_ebeln.
+
+        cs_data-amount = l_ktwrt.
+
+        IF l_frgke = zif_mfp_constants=>gc_mm_doc_status-req_del_appr.
+          cs_data-ready_for_approval = abap_true.
+        ELSEIF l_frgke = zif_mfp_constants=>gc_mm_doc_status-po_released.
+          cs_data-is_approved = abap_true.
+        ENDIF.
+
+      ENDIF.
+
+*--- PO handling
+      IF l_is_po = abap_true.
+
+*--- currency, release indicator
+        SELECT SINGLE waers frgke
+          FROM ekko
+          INTO (cs_data-currency, l_frgke)
+          WHERE ebeln = l_ebeln.
+
+        IF l_frgke = zif_mfp_constants=>gc_mm_doc_status-req_del_appr.
+          cs_data-ready_for_approval = abap_true.
+        ELSEIF l_frgke = zif_mfp_constants=>gc_mm_doc_status-po_released.
+          cs_data-is_approved = abap_true.
+        ENDIF.
+
+*--- read line details
+        SELECT ebelp effwr loekz retpo
+          FROM ekpo
+          INTO CORRESPONDING FIELDS OF TABLE lt_ekpo
+         WHERE ebeln = l_ebeln.
+        IF sy-subrc = 0.
+
+*--- calculate total value
+          LOOP AT lt_ekpo INTO ls_ekpo WHERE loekz <> 'L'.
+            IF ls_ekpo-retpo = abap_true.
+              ls_ekpo-effwr = ls_ekpo-effwr * -1.
+            ENDIF.
+            ADD ls_ekpo-effwr TO cs_data-amount.
+          ENDLOOP.
+          CALL FUNCTION 'CURRENCY_AMOUNT_SAP_TO_BAPI'
+            EXPORTING
+              currency    = cs_data-currency
+              sap_amount  = cs_data-amount
+            IMPORTING
+              bapi_amount = cs_data-amount.
+
+        ENDIF.
+      ENDIF.
+    ENDIF.
+  ENDIF.
+
+ENDMETHOD.
+
+
+method get_osql_orderby_clause.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Open SQL 'Order By' Clause from OData Request Context
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  19.11.2019
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 19.11.2019 220977FKC RD2K918562 6000001739 Initial Version
+*-----------------------------------------------------------------------------------------
+
+  data:
+    lt_orderby  type /iwbep/t_mgw_tech_order,
+    ls_orderby  type /iwbep/s_mgw_tech_order,
+    lv_property type string,
+    lv_asc_desc type string.
+
+  clear rv_orderby_clause.
+
+  lt_orderby = io_tech_request_context->get_orderby( ).
+  loop at lt_orderby into ls_orderby.
+    clear lv_property.
+    if ls_orderby-property is not initial.
+      lv_property = ls_orderby-property.
+    elseif ls_orderby-property_path is not initial.
+      lv_property = ls_orderby-property_path.
+    endif.
+    if ls_orderby-order eq 'desc'.
+      lv_asc_desc = 'DESCENDING'.
+    else.
+      lv_asc_desc = 'ASCENDING'.
+    endif.
+    if lv_property is not initial.
+      concatenate rv_orderby_clause lv_property lv_asc_desc into rv_orderby_clause separated by space.
+    endif.
+  endloop.
+  condense rv_orderby_clause.
+
+endmethod.
+
+
+METHOD mmdoc_approval.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Execute Action(s) - Approval Type 2100 (OA)
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  06.06.2020
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   DS-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 06.06.2020 220977FKC RD2K919078 6000001961 Initial Version
+* 14.07.2020 220977FKC RD2K919533 6000001987 MyFi Purchasing (Release 2.1) - Add logging
+*                                            event entry for 'APPROVE' action.
+* 21/09/2020 290977SCN RD2K919977 6000002096 MyFi Purchasing (Release 2.2)
+* 30/11/2021 210983DY  RD2K919656 6000002172 MyFi Purchasing (Release 2.3)
+*                                            additional logic to update approval log to
+*                                            custom table ZTMFP_WF_ACTIONS
+* 19.04.2021 220977FKC RD2K920915 6000002342 Tidy up as part ofDFG BAR 2021-10 MyFi Actual
+*                                            Journals App approvals
+* 05/11/21 210983DY  RD2K922034 DS-11-32-07-01 S6000002550: MyFi Applications (December Release)
+*                    Additional code to enable Multi Account Assignment
+* 29.11.21 210983DY RD2K922223 DS-11-32-07-01 S 6000002550: MyFi Applications (December Release)
+* ---------- --------- ---------- ---------- ---------------------------------------------
+
+  DATA:
+    l_ebeln           TYPE ebeln,
+    l_myfi_status     TYPE zmfp_status,
+    l_wi_id	          TYPE sww_wiid,
+    l_wi_stat         TYPE sww_wistat,
+    ls_msgparam       TYPE rmsg_param,
+    lt_dok            TYPE STANDARD TABLE OF doktl,
+    ls_dok            LIKE LINE OF lt_dok,
+    l_message         TYPE string,
+    ls_textid         TYPE scx_t100key,
+    l_subrc           TYPE sysubrc,
+    ls_decision_note  TYPE swrsobjid,
+    lt_message_struct TYPE STANDARD TABLE OF swr_mstruc,
+    ls_message_struct LIKE LINE OF lt_message_struct,
+    l_ret_code        TYPE sy-subrc,
+    lt_return         TYPE TABLE OF bapiret2,
+    ls_return         LIKE LINE OF lt_return,
+    l_recipient_wf    TYPE swhactor,
+    l_event_success   TYPE boolean,
+    ls_wf_action      TYPE zsmfp_wf_actions.
+
+*===> check status & error if not 'Awaiting Approval' or workflow item not ready
+  l_ebeln = cs_entity-approval_key.
+  zcl_mfp_utilities=>get_doc_header_status(
+    EXPORTING
+      iv_zmfp_doc_id = l_ebeln
+    IMPORTING
+      ev_status = l_myfi_status ).
+
+  l_wi_id = cs_entity-approval_id.
+  SELECT SINGLE wi_stat
+    FROM swwwihead
+    INTO l_wi_stat
+    WHERE wi_id = l_wi_id.
+
+  IF l_myfi_status <> zif_mfp_constants=>gc_doc_status-awaiting_approval
+  OR NOT ( l_wi_stat = ac_wf_status-ready OR l_wi_stat = ac_wf_status-started ).
+
+*--- get the long text for exception error
+    ls_msgparam-longtext = abap_true.
+    ls_msgparam-langu = sy-langu.
+    ls_msgparam-msgid = 'ZFSS'.
+    ls_msgparam-msgno = 101.
+
+    CALL FUNCTION 'RSAP_GET_MSG_TEXT'
+      EXPORTING
+        msg_param = ls_msgparam
+      TABLES
+        t_dok     = lt_dok
+      EXCEPTIONS
+        not_found = 1
+        OTHERS    = 2.
+
+    CLEAR l_message.
+    LOOP AT lt_dok INTO ls_dok WHERE dokformat = 'AS' OR dokformat = space.
+      IF l_message IS INITIAL.
+        l_message = ls_dok-doktext.
+      ELSE.
+        CONCATENATE l_message ls_dok-doktext INTO l_message SEPARATED BY space.
+      ENDIF.
+    ENDLOOP.
+
+    RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+      EXPORTING
+        message_unlimited = l_message.
+  ENDIF.
+* Update workflow log structure
+  ls_wf_action-zmfp_doc_id = l_ebeln.
+  ls_wf_action-wi_id = l_wi_id.
+  ls_wf_action-action_date = sy-datum.
+  ls_wf_action-requestor = cs_entity-requested_by.
+
+*===> handle the action
+  CASE cs_entity-action.
+
+*--- APPROVE: Release the document
+    WHEN ac_action-approve.
+
+      ls_wf_action-action = zif_mfp_constants=>gc_log-sub_obj-wf-approve.
+      ls_wf_action-approver = sy-uname.
+      ls_wf_action-action_time = sy-uzeit.
+
+      IF zcl_mfp_utilities=>get_user_delegation( iv_userid = sy-uname ) GE zcl_mfp_utilities=>get_doc_value( iv_ebeln = l_ebeln ).
+        DATA(lv_awaiting_asset) = zcl_mfp_utilities=>check_asset_confirmation( iv_ebeln = l_ebeln ).
+*        new code to accomodate asset confirmation
+        IF lv_awaiting_asset = abap_true AND cs_entity-approval_type = ac_appr_type-po.
+
+          zcl_mfp_po=>create_event(
+            EXPORTING
+              iv_ebeln        = l_ebeln
+              iv_event        = 'ASSET_UNKNOWN'
+            IMPORTING
+              ev_event_raised = l_event_success ).
+
+
+          cs_entity-is_approved = abap_true.
+          cs_entity-ready_for_approval = abap_false.
+          zcl_mfp_utilities=>log_myfi_event(
+            EXPORTING
+              iv_doc_number = l_ebeln
+              iv_user_id    = sy-uname
+              iv_sub_obj    = zif_mfp_constants=>gc_log-sub_obj-wf-approve ).
+
+          zcl_mfp_workflow_approval=>update_table( imp_approval_log = ls_wf_action ).
+          zcl_mfp_po=>update_myfi_status(
+        iv_ebeln         = l_ebeln                " Purchasing Document Number
+        iv_action        = zif_mfp_constants=>gc_action-odata-asset ). " MyFi Purchasing App Action ID
+
+        ELSE.
+          CALL FUNCTION 'BAPI_PO_RELEASE'
+            EXPORTING
+              purchaseorder          = l_ebeln
+              po_rel_code            = 'R1'
+              use_exceptions         = ' '
+              no_commit              = ' '
+            IMPORTING
+              ret_code               = l_ret_code
+            TABLES
+              return                 = lt_return
+            EXCEPTIONS
+              authority_check_fail   = 1
+              document_not_found     = 2
+              enqueue_fail           = 3
+              prerequisite_fail      = 4
+              release_already_posted = 5
+              responsibility_fail    = 6
+              OTHERS                 = 7.
+          IF sy-subrc IS INITIAL.
+            CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+              EXPORTING
+                wait   = 'X'
+              IMPORTING
+                return = ls_return.
+            IF sy-subrc = 0.
+              cs_entity-is_approved = abap_true.
+              cs_entity-ready_for_approval = abap_false.
+              zcl_mfp_utilities=>log_myfi_event(
+                EXPORTING
+                  iv_doc_number = l_ebeln
+                  iv_user_id    = sy-uname
+                  iv_sub_obj    = zif_mfp_constants=>gc_log-sub_obj-wf-approve ).
+
+              zcl_mfp_workflow_approval=>update_table( imp_approval_log = ls_wf_action ).
+*              lv_awaiting_asset = zcl_mfp_utilities=>check_asset_confirmation( iv_ebeln = l_ebeln ).
+              SELECT SINGLE category INTO @DATA(lv_category) FROM ztmfp_doc_header WHERE zmfp_doc_id = @l_ebeln.
+              IF lv_awaiting_asset = abap_true AND lv_category = 'LC'.
+
+                zcl_mfp_oa=>update_myfi_status(
+                                      iv_ebeln         = l_ebeln        " Purchasing Document Number
+                                      iv_action        = zif_mfp_constants=>gc_action-odata-asset ). " MyFi Purchasing App Action ID
+              ENDIF.
+
+
+            ELSE.
+              RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+                EXPORTING
+                  message = ls_return-message.
+            ENDIF.
+          ELSE.
+            READ TABLE lt_return INTO ls_return INDEX 1.
+            RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+              EXPORTING
+                message = ls_return-message.
+          ENDIF.
+        ENDIF.
+*        CALL FUNCTION 'BAPI_PO_RELEASE'
+*          EXPORTING
+*            purchaseorder          = l_ebeln
+*            po_rel_code            = 'R1'
+*            use_exceptions         = ' '
+*            no_commit              = ' '
+*          IMPORTING
+*            ret_code               = l_ret_code
+*          TABLES
+*            return                 = lt_return
+*          EXCEPTIONS
+*            authority_check_fail   = 1
+*            document_not_found     = 2
+*            enqueue_fail           = 3
+*            prerequisite_fail      = 4
+*            release_already_posted = 5
+*            responsibility_fail    = 6
+*            OTHERS                 = 7.
+*        IF sy-subrc IS INITIAL.
+*          CALL FUNCTION 'BAPI_TRANSACTION_COMMIT'
+*            EXPORTING
+*              wait   = 'X'
+*            IMPORTING
+*              return = ls_return.
+*          IF sy-subrc = 0.
+*            cs_entity-is_approved = abap_true.
+*            cs_entity-ready_for_approval = abap_false.
+*            zcl_mfp_utilities=>log_myfi_event(
+*              EXPORTING
+*                iv_doc_number = l_ebeln
+*                iv_user_id    = sy-uname
+*                iv_sub_obj    = zif_mfp_constants=>gc_log-sub_obj-wf-approve ).
+*
+*            zcl_mfp_workflow_approval=>update_table( imp_approval_log = ls_wf_action ).
+*
+*          ELSE.
+*            RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+*              EXPORTING
+*                message = ls_return-message.
+*          ENDIF.
+*        ELSE.
+*          READ TABLE lt_return INTO ls_return INDEX 1.
+*          RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+*            EXPORTING
+*              message = ls_return-message.
+*        ENDIF.
+
+      ELSE.
+        MESSAGE e301(zmfp) INTO ls_return-message.
+        ls_textid-msgid = sy-msgid.
+        ls_textid-msgno = sy-msgno.
+        RAISE EXCEPTION TYPE /iwbep/cx_mgw_busi_exception
+          EXPORTING
+            textid = ls_textid.
+      ENDIF.
+
+
+*---> FORWARD: wf action
+    WHEN ac_action-forward.
+
+      ls_wf_action-action = zif_mfp_constants=>gc_log-sub_obj-wf-forward.
+      ls_wf_action-recipient = cs_entity-recipient.
+      ls_wf_action-action_time = sy-uzeit.
+      ls_wf_action-approver = sy-uname.
+
+      CONCATENATE 'US' cs_entity-recipient INTO l_recipient_wf.
+
+      IF cs_entity-approval_type = ac_appr_type-oa.
+        zcl_mfp_oa=>create_event(
+          EXPORTING
+            iv_reason       = cs_entity-reason
+            iv_recipient    = l_recipient_wf
+            iv_ebeln        = l_ebeln
+            iv_event        = zif_mfp_constants=>gc_event-forward
+          IMPORTING
+            ev_event_raised = l_event_success ).
+      ENDIF.
+
+      IF cs_entity-approval_type = ac_appr_type-po.
+        zcl_mfp_po=>create_event(
+          EXPORTING
+            iv_reason       = cs_entity-reason
+            iv_recipient    = l_recipient_wf
+            iv_ebeln        = l_ebeln
+            iv_event        = zif_mfp_constants=>gc_event-forward
+          IMPORTING
+            ev_event_raised = l_event_success ).
+      ENDIF.
+
+      IF l_event_success = abap_true.
+        zcl_mfp_utilities=>log_myfi_event(
+          EXPORTING
+            iv_doc_number = l_ebeln
+            iv_user_id    = sy-uname
+            iv_sub_obj    = zif_mfp_constants=>gc_log-sub_obj-wf-forward ).
+
+        cs_entity-ready_for_approval = abap_true.
+
+        zcl_mfp_workflow_approval=>update_table( imp_approval_log = ls_wf_action ).
+
+      ENDIF.
+
+*---> REJECT: wf action
+    WHEN ac_action-reject.
+
+      ls_wf_action-action = zif_mfp_constants=>gc_log-sub_obj-wf-reject.
+      ls_wf_action-approver = sy-uname.
+      ls_wf_action-action_time = sy-uzeit.
+
+      IF cs_entity-approval_type = ac_appr_type-oa.
+        zcl_mfp_oa=>create_event(
+          EXPORTING
+            iv_reason       = cs_entity-reason
+            iv_ebeln        = l_ebeln
+            iv_event        = zif_mfp_constants=>gc_event-reject
+          IMPORTING
+            ev_event_raised = l_event_success ).
+      ENDIF.
+
+      IF cs_entity-approval_type = ac_appr_type-po.
+        zcl_mfp_po=>create_event(
+          EXPORTING
+            iv_reason       = cs_entity-reason
+            iv_ebeln        = l_ebeln
+            iv_event        = zif_mfp_constants=>gc_event-reject
+          IMPORTING
+            ev_event_raised = l_event_success ).
+      ENDIF.
+
+      IF l_event_success = abap_true.
+        zcl_mfp_utilities=>log_myfi_event(
+          EXPORTING
+            iv_doc_number = l_ebeln
+            iv_user_id    = sy-uname
+            iv_sub_obj    = zif_mfp_constants=>gc_log-sub_obj-wf-reject ).
+
+        cs_entity-ready_for_approval = abap_false.
+
+        zcl_mfp_workflow_approval=>update_table( imp_approval_log = ls_wf_action ).
+      ENDIF.
+
+  ENDCASE.
+
+ENDMETHOD.
+
+
+method mstats_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get MStats EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  22.12.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   AD-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 22.12.2021 220977FKC RD2K922296 6000002623 MyFi Applications Continous Improvement
+*-----------------------------------------------------------------------------------------
+
+  data:
+    lo_filter        type ref to /iwbep/if_mgw_req_filter,
+    lt_select_option type /iwbep/t_mgw_select_option,
+    ls_select_option like line of lt_select_option,
+    ls_selopt        type /iwbep/s_cod_select_option,
+    l_dataset        type string,
+
+    l_date_fr        type d,
+    l_date_to        type d,
+    lt_pohdr         type tt_pohdr,
+    lo_pohdr         type ref to data,
+    lt_poae643       type tt_poae643,
+    lt_month         type tt_dd07,
+    l_loc_amount     type dmbtr,
+
+    ls_entityset     like line of et_entityset.
+
+  field-symbols:
+    <ls_pohdr> like line of lt_pohdr.
+
+*--- get the filter
+  lo_filter = io_tech_request_context->get_filter( ).
+  lt_select_option = lo_filter->get_filter_select_options( ).
+
+*--- get the DATASET filter value
+  if lt_select_option is not initial.
+
+    read table lt_select_option into ls_select_option with key property = 'DATASET'.
+    if sy-subrc = 0.
+      read table ls_select_option-select_options into ls_selopt index 1.
+      if sy-subrc = 0.
+        if ls_selopt-low <> '**'
+        and ls_selopt-low <> '*0*'.
+
+*--- filter value
+          l_dataset = ls_selopt-low.
+        endif.
+      endif.
+    endif.
+  endif.
+
+*--- load selected the dataset
+  case l_dataset.
+    when 'POCreation'.
+
+*===> PO Creation
+*--- get range start date
+      call function 'RE_ADD_MONTH_TO_DATE'
+        exporting
+          months  = -11
+          olddate = sy-datum
+        importing
+          newdate = l_date_fr.
+
+*--- get range end date
+      call function 'DATE_GET_MONTH_LASTDAY'
+        exporting
+          i_date = sy-datum
+        importing
+          e_date = l_date_to.
+
+*--- load PO's created in selected date range
+      select ekko~ebeln, ekko~aedat, ernam, waers, wkurs,
+          ebelp, ekpo~loekz, effwr,
+          zmfp_doc_id, is_legacy
+        from ekko
+          inner join ekpo
+            on ekpo~ebeln = ekko~ebeln
+          left outer join ztmfp_doc_header
+            on ztmfp_doc_header~zmfp_doc_id = ekko~ebeln
+        into table @data(lt_poitm)
+        where ekko~bsart eq @zif_mfp_constants=>gc_mm_doc_type-po
+          and ekko~bstyp eq @zif_mfp_constants=>gc_mm_doc_cat-po
+          and ekko~aedat between @l_date_fr and @l_date_to.
+
+*--- load ae643 po numbers
+      select distinct ebeln
+        from ztmm_ae643_load
+        into corresponding fields of table lt_poae643.
+
+*--- build PO summary
+      create data lo_pohdr like line of lt_pohdr.
+
+      loop at lt_poitm into data(ls_poitm).
+
+        read table lt_pohdr assigning <ls_pohdr>
+          with table key
+            ebeln = ls_poitm-ebeln.
+
+        if sy-subrc <> 0.
+          assign lo_pohdr->* to <ls_pohdr>.
+          move-corresponding ls_poitm to <ls_pohdr>.
+          insert <ls_pohdr> into table lt_pohdr assigning <ls_pohdr>.
+
+*--- created in MyFi flag
+          if ls_poitm-zmfp_doc_id is not initial
+          and ls_poitm-is_legacy is initial.
+            <ls_pohdr>-created_in_myfi = abap_true.
+            <ls_pohdr>-source_text = 'MyFi'.
+            <ls_pohdr>-source_key = '1'.
+          else.
+*--- created in AE643 flag
+            if <ls_pohdr>-ernam = 'INFPURCH'
+            or <ls_pohdr>-ernam = 'Z643_SYSTEM'.
+              <ls_pohdr>-created_in_ae643 = abap_true.
+              <ls_pohdr>-source_text = 'AE643'.
+              <ls_pohdr>-source_key = '2'.
+            else.
+              read table lt_poae643 transporting no fields
+               with table key ebeln = ls_poitm-ebeln.
+              if sy-subrc = 0.
+                <ls_pohdr>-created_in_ae643 = abap_true.
+                <ls_pohdr>-source_text = 'AE643'.
+                <ls_pohdr>-source_key = '2'.
+              else.
+                <ls_pohdr>-source_text = 'Direct'.
+                <ls_pohdr>-source_key = '3'.
+              endif.
+            endif.
+          endif.
+
+        endif.
+
+*--- count and value
+        if ls_poitm-loekz ne 'L'.
+          add 1 to <ls_pohdr>-line_count.
+          add ls_poitm-effwr to <ls_pohdr>-doc_value.
+        else.
+          add 1 to <ls_pohdr>-deleted_line_count.
+        endif.
+
+      endloop.
+
+*--- month lookup
+      select domvalue_l ddtext
+        from dd07v
+        into corresponding fields of table lt_month
+        where domname = 'MONTH'
+          and ddlanguage = sy-langu.
+
+*--- build PO summary.
+      loop at lt_pohdr assigning <ls_pohdr>.
+        clear ls_entityset.
+
+        if <ls_pohdr>-waers = 'AUD'.
+          <ls_pohdr>-loc_value = <ls_pohdr>-doc_value.
+        else.
+          select single currdec
+            from tcurx into @data(l_currdec)
+            where currkey = @<ls_pohdr>-waers.
+          if sy-subrc = 0.
+            data(l_factor) = 10 ** ( 2 - l_currdec ).
+          else.
+            l_factor = 1.
+          endif.
+
+          <ls_pohdr>-loc_value = l_loc_amount = <ls_pohdr>-doc_value * <ls_pohdr>-wkurs / l_factor.
+        endif.
+
+        move-corresponding <ls_pohdr> to ls_entityset.
+        ls_entityset-dataset = l_dataset.
+        ls_entityset-year = <ls_pohdr>-aedat(4).
+        ls_entityset-month = <ls_pohdr>-aedat+4(2).
+        ls_entityset-value = <ls_pohdr>-loc_value.
+
+        read table lt_month into data(ls_month)
+          with table key domvalue_l = ls_entityset-month.
+        if sy-subrc = 0.
+          ls_entityset-month_text = substring( val = ls_month-ddtext len = 3 ).
+        else.
+          ls_entityset-month_text = ls_entityset-month.
+        endif.
+        ls_entityset-month_text = ls_entityset-month_text && |, | && ls_entityset-year.
+        ls_entityset-count = 1.
+
+        collect ls_entityset into et_entityset.
+      endloop.
+
+*--- sort
+      sort et_entityset by year month source_key.
+
+  endcase.
+
+*--- if entity set is blank at this point add a DUMMY line so as not
+*    to get a gateway error
+  if et_entityset is initial.
+    clear ls_entityset.
+    ls_entityset-dataset = l_dataset.
+    ls_entityset-year = sy-datum(4).
+    ls_entityset-month = sy-datum+4(2).
+    ls_entityset-source_key = 'DUMMY'.
+    append ls_entityset to et_entityset.
+  endif.
+
+
+endmethod.
+
+
+method tiles_get_entityset.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Tiles EntitySet
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  22.12.2021
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   AD-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 22.12.2021 220977FKC RD2K922296 6000002623 MyFi Applications Continous Improvement
+*-----------------------------------------------------------------------------------------
+
+  data:
+    ls_entity like line of et_entityset.
+
+  data:
+    lt_appr_type      type tt_appr_type,
+    ls_appr_type      like line of lt_appr_type,
+    l_appr_methodname type tmdir-methodname,
+    l_appr_count      type i,
+    l_appr_total      type i.
+
+  data:
+    l_date1          type d,
+    l_date2          type d,
+    l_date3          type d,
+    lr_erdat         type range of erdat,
+    ls_erdat         like line of lr_erdat,
+    l_prev_month_cnt type i,
+    l_curr_month_cnt type i,
+    lt_pohdr         type tt_pohdr,
+    lo_pohdr         type ref to data,
+    l_loc_amount     type dmbtr,
+    l_prev_month_val type bapicurr_d,
+    l_curr_month_val type bapicurr_d,
+    lt_month         type tt_dd07,
+    lt_posch         type tt_posch,
+    l_total_qty      type etmen,
+    l_receipted_qty  type weemg.
+
+  field-symbols:
+    <ls_pohdr> like line of lt_pohdr,
+    <ls_posch> like line of lt_posch.
+
+*===> Awaiting Approval Count
+*---- load approval types
+  select domvalue_l ddtext
+    from dd07v
+    into corresponding fields of table lt_appr_type
+    where domname = 'ZFSS_APPR_TYPE'
+      and ddlanguage = sy-langu.
+
+  loop at lt_appr_type into ls_appr_type.
+
+*--- get count for each approval type
+    try.
+        l_appr_methodname = 'APPR_' && ls_appr_type-domvalue_l && '_GET_ENTITYSET'.
+        translate l_appr_methodname to upper case.
+
+        call method (l_appr_methodname)
+          exporting
+            i_has_count = abap_true
+          importing
+            e_count     = l_appr_count.
+
+*--- add count to total
+        add l_appr_count to l_appr_total.
+
+      catch cx_sy_dyn_call_illegal_method. "do nothing, method not implemeneted
+    endtry.
+
+  endloop.
+
+*--- result
+  clear ls_entity.
+  ls_entity-header          = 'MyFi Approvals'.
+  ls_entity-name            = ls_entity-header.
+  ls_entity-subheader       = 'Purchases & Payments'.
+  ls_entity-icon            = 'sap-icon://approvals'.
+  ls_entity-value           = l_appr_total.
+
+  if l_appr_total = 0.
+    ls_entity-value_color   = ac_value_color-good.
+    ls_entity-footer        = ''.
+  else.
+    ls_entity-value_color   = ac_value_color-error.
+    ls_entity-footer        = 'Awaiting Approval'.
+  endif.
+  ls_entity-footer_color = ls_entity-value_color.
+  append ls_entity to et_entityset.
+
+*===> PO Count & Value
+*--- end date (today)
+  l_date3 = sy-datum.
+
+*--- middle date (end date minus 1 month)
+  call function 'RE_ADD_MONTH_TO_DATE'
+    exporting
+      months  = -1
+      olddate = l_date3
+    importing
+      newdate = l_date2.
+
+*--- start date (end date minus 2 months)
+  call function 'RE_ADD_MONTH_TO_DATE'
+    exporting
+      months  = -2
+      olddate = l_date3
+    importing
+      newdate = l_date1.
+
+*--- load PO's created in selection date range
+  select ekko~ebeln, ekko~aedat, waers, wkurs,
+      ebelp, ekpo~loekz, effwr, wepos, webre, elikz, erekz
+    from ekko
+      inner join ekpo
+        on ekpo~ebeln = ekko~ebeln
+    into table @data(lt_poitm)
+    where ekko~bsart eq @zif_mfp_constants=>gc_mm_doc_type-po
+      and ekko~bstyp eq @zif_mfp_constants=>gc_mm_doc_cat-po
+      and ekko~frgrl ne @abap_true
+      and ekko~memory ne @abap_true
+      and ekko~aedat between @l_date1 and @l_date3.
+
+*--- build PO summary
+  create data lo_pohdr like line of lt_pohdr.
+
+  loop at lt_poitm into data(ls_poitm).
+
+    read table lt_pohdr assigning <ls_pohdr>
+      with table key
+        ebeln = ls_poitm-ebeln.
+
+    if sy-subrc <> 0.
+      assign lo_pohdr->* to <ls_pohdr>.
+      move-corresponding ls_poitm to <ls_pohdr>.
+      insert <ls_pohdr> into table lt_pohdr assigning <ls_pohdr>.
+    endif.
+
+*--- count and value
+    if ls_poitm-loekz ne 'L'.
+      add 1 to <ls_pohdr>-line_count.
+      add ls_poitm-effwr to <ls_pohdr>-doc_value.
+    else.
+      add 1 to <ls_pohdr>-deleted_line_count.
+    endif.
+  endloop.
+
+*--- build PO summary.
+  loop at lt_pohdr assigning <ls_pohdr>.
+
+*--- po count by month
+    if <ls_pohdr>-aedat >= l_date2.
+      add 1 to l_curr_month_cnt.
+    else.
+      add 1 to l_prev_month_cnt.
+    endif.
+
+    if <ls_pohdr>-waers = 'AUD'.
+      <ls_pohdr>-loc_value = <ls_pohdr>-doc_value.
+    else.
+      select single currdec
+        from tcurx into @data(l_currdec)
+        where currkey = @<ls_pohdr>-waers.
+      if sy-subrc = 0.
+        data(l_factor) = 10 ** ( 2 - l_currdec ).
+      else.
+        l_factor = 1.
+      endif.
+
+      <ls_pohdr>-loc_value = l_loc_amount = <ls_pohdr>-doc_value * <ls_pohdr>-wkurs / l_factor.
+    endif.
+
+*--- po count by month
+    if <ls_pohdr>-aedat >= l_date2.
+      add <ls_pohdr>-loc_value to l_curr_month_val.
+    else.
+      add <ls_pohdr>-loc_value to l_prev_month_val.
+    endif.
+
+  endloop.
+
+*--- po count result
+  clear ls_entity.
+  ls_entity-value = l_curr_month_cnt.
+  shift ls_entity-value left deleting leading space.
+  if l_curr_month_cnt > l_prev_month_cnt.
+    ls_entity-value_color = ac_value_color-good.
+    data(l_diff) = l_curr_month_cnt - l_prev_month_cnt.
+    ls_entity-footer = 'Increased by ' && | | && l_diff.
+    ls_entity-indicator_direction = ac_direction-up.
+  elseif l_curr_month_cnt = l_prev_month_cnt.
+    ls_entity-value_color = ac_value_color-neutral.
+    ls_entity-indicator_direction = ac_direction-none.
+  else.
+    ls_entity-value_color = ac_value_color-error.
+    l_diff = l_prev_month_cnt - l_curr_month_cnt.
+    ls_entity-footer = 'Decreased by ' && | | && l_diff.
+    ls_entity-indicator_direction = ac_direction-down.
+  endif.
+  ls_entity-footer_color = ls_entity-value_color.
+  ls_entity-name = 'PO Count'.
+  ls_entity-header = 'Purchase Order Count'.
+  append ls_entity to et_entityset.
+
+*---
+  clear ls_entity.
+  ls_entity-value = l_curr_month_val.
+  shift ls_entity-value left deleting leading space.
+
+  if l_curr_month_val > l_prev_month_val.
+    ls_entity-value_color = ac_value_color-good.
+    data(l_diff_val) = l_curr_month_val - l_prev_month_val.
+    ls_entity-footer = 'Increased by'.
+    ls_entity-indicator_direction = ac_direction-up.
+  elseif l_curr_month_cnt = l_prev_month_cnt.
+    ls_entity-value_color = ac_value_color-neutral.
+    ls_entity-indicator_direction = ac_direction-none.
+  else.
+    ls_entity-value_color = ac_value_color-error.
+    l_diff_val = l_prev_month_val - l_curr_month_val.
+    ls_entity-footer = 'Decreased by'.
+    ls_entity-indicator_direction = ac_direction-down.
+  endif.
+  data l_diff_percent type p length 8 decimals 2.
+  l_diff_percent = ( l_diff_val / l_prev_month_val ) * 100.
+  ls_entity-footer = ls_entity-footer && | | && l_diff_percent && '%'.
+
+  ls_entity-footer_color = ls_entity-value_color.
+  ls_entity-name = 'PO Value'.
+  ls_entity-header = 'Purchase Order Value'.
+  append ls_entity to et_entityset.
+
+*===> GR Quantity
+*--- load schedule lines where delivary date in selected date range
+  select ebeln ebelp etenr eindt menge wemng
+    from eket
+    into corresponding fields of table lt_posch
+    where eindt between l_date2 and l_date3.
+
+*--- sort for binary search below
+  sort lt_poitm by ebeln ebelp.
+
+*---> process PO schedule lines
+  loop at lt_posch assigning <ls_posch>.
+
+*--- read PO item details (load from db once and cache)
+    clear ls_poitm.
+
+    read table lt_poitm into ls_poitm
+      with key
+        ebeln = <ls_posch>-ebeln
+        ebelp = <ls_posch>-ebelp
+      binary search.
+
+    if sy-subrc <> 0. "shouldn't happen
+      continue.
+    endif.
+
+*--- flag PO items to be exlcluded
+    if <ls_posch>-menge = <ls_posch>-wemng
+    or ls_poitm-loekz is not initial
+    or ls_poitm-wepos ne abap_true
+    or ls_poitm-webre ne abap_true
+    or ls_poitm-elikz eq abap_true
+    or ls_poitm-erekz eq abap_true.
+      <ls_posch>-exclude_line = abap_true.
+      continue.
+    endif.
+  endloop.
+
+*--- delete exclusions
+  delete lt_posch where exclude_po = abap_true or exclude_line = abap_true.
+
+*---> process remaining PO schedule lines
+  loop at lt_posch assigning <ls_posch>.
+    add <ls_posch>-menge to l_total_qty.
+    add <ls_posch>-wemng to l_receipted_qty.
+  endloop.
+  l_diff_percent = ( l_receipted_qty / l_total_qty ) * 100.
+
+*--- gr quantity result
+  clear ls_entity.
+  ls_entity-value = l_receipted_qty.
+  shift ls_entity-value left deleting leading space.
+
+  ls_entity-footer = l_diff_percent && '%'.
+  ls_entity-indicator_direction = ac_direction-none.
+  ls_entity-value_color = ac_value_color-neutral.
+  ls_entity-footer_color = ls_entity-value_color.
+  ls_entity-name = 'GR Quantity'.
+  ls_entity-header = 'Goods Receipted Quantity'.
+  append ls_entity to et_entityset.
+
+*===> prepayments
+  clear ls_entity.
+  ls_entity-name = 'Prepayments'.
+  ls_entity-header = 'Prepayments'.
+  append ls_entity to et_entityset.
+
+*===> provisioned users
+  select count( * )
+    from usr02
+    into @data(l_usr_count)
+    where gltgb ge @sy-datum.
+
+  select count( distinct uname )
+    from agr_users
+    into @data(l_prov_count)
+    where agr_name = 'ZXC_FSS_UI5_APPS'
+      and from_dat le @sy-datum
+      and to_dat ge @sy-datum.
+
+  l_diff_percent = ( l_prov_count / l_usr_count ) * 100.
+
+*--- provisioned users result
+  clear ls_entity.
+  ls_entity-value = l_prov_count.
+  shift ls_entity-value left deleting leading space.
+
+  ls_entity-header_image = 'sap-icon://employee'.
+  ls_entity-footer = l_diff_percent && '%'.
+  ls_entity-indicator_direction = ac_direction-up.
+  ls_entity-value_color = ac_value_color-good.
+  ls_entity-footer_color = ac_value_color-neutral.
+  ls_entity-name = 'Provisioned'.
+  ls_entity-header = 'Provisioned Users'.
+  append ls_entity to et_entityset.
+
+endmethod.
+
+
+method values_get_entity.
+*-----------------------------------------------------------------------------------------
+* DESCRIPTION:  Get Values Entity
+*
+* AUTHOR:       Fred Chelashaw
+* CREATE DATE:  12.10.2023
+*
+* ACTIVITY:     AD-11-32-08 - MyFi Approval App
+* DEV SCRIPT:   AD-11-32-08-01 - MyFi Approval App
+*-----------------------------------------------------------------------------------------
+* VERSION CONTROL:
+*
+* Date       Author    CTS Req    SCR        Description
+* ---------- --------- ---------- ---------- ---------------------------------------------
+* 12.10.2023 220977FKC RD2K924373 6000003027 MyFi Continous Improvement Nov23 Release:
+*                                            approval status lookup
+*-----------------------------------------------------------------------------------------
+
+  data:
+    lo_message_container type ref to /iwbep/if_message_container,
+    ls_entity            like er_entity,
+    lt_return            type bapiret2_t,
+    lx_root              type ref to cx_root,
+    l_message            type string,
+    lo_structdescr       type ref to cl_abap_structdescr,
+    lo_data              type ref to data.
+
+  field-symbols:
+    <lo_data>      type any.
+
+*--- message container setup
+  lo_message_container = mo_context->get_message_container( ).
+
+*--- get converted key
+  io_tech_request_context->get_converted_keys(
+    importing
+      es_key_values = ls_entity ).
+
+*--- get table package
+  translate ls_entity-table to upper case.
+
+  select single devclass
+    into @data(l_package)
+    from tadir
+    where pgmid = 'R3TR'
+      and object = 'TABL'
+      and obj_name = @ls_entity-table.
+
+  if sy-subrc <> 0.
+    message e000 with 'Table' ls_entity-table 'not found' into l_message.
+    lo_message_container->add_message(
+      iv_msg_type = sy-msgty
+      iv_msg_id = sy-msgid
+      iv_msg_number = sy-msgno
+      iv_msg_v1 = sy-msgv1
+      iv_msg_v2 = sy-msgv2
+      iv_msg_v3 = sy-msgv3
+      iv_msg_v4 = sy-msgv4
+      iv_add_to_response_header = abap_true ).
+    return.
+  endif.
+
+  try.
+
+*--- check table
+      ls_entity-table = cl_abap_dyn_prg=>check_table_name_str( exporting val = ls_entity-table packages = l_package ).
+
+*--- check select column
+      ls_entity-column = cl_abap_dyn_prg=>check_column_name( ls_entity-column ).
+
+*--- check where column
+      ls_entity-where_column = cl_abap_dyn_prg=>check_column_name( ls_entity-where_column ).
+
+*--- escape where value
+      ls_entity-where_value = cl_abap_dyn_prg=>quote( ls_entity-where_value ).
+
+*--- build where clause
+      data(l_where_clause) = ls_entity-where_column && | = | && ls_entity-where_value.
+
+*--- build result field by type
+      data(lo_type) = cl_abap_typedescr=>describe_by_name( ls_entity-table ).
+
+      lo_structdescr ?= lo_type.
+      data(lt_component) = lo_structdescr->get_components( ).
+
+      translate ls_entity-column to upper case.
+      read table lt_component into data(ls_component)
+        with key name = ls_entity-column.
+      if sy-subrc <> 0.
+        message e000 with ls_entity-column 'not found in table' ls_entity-table into l_message.
+        lo_message_container->add_message(
+          iv_msg_type = sy-msgty
+          iv_msg_id = sy-msgid
+          iv_msg_number = sy-msgno
+          iv_msg_v1 = sy-msgv1
+          iv_msg_v2 = sy-msgv2
+          iv_msg_v3 = sy-msgv3
+          iv_msg_v4 = sy-msgv4
+          iv_add_to_response_header = abap_true ).
+        return.
+      endif.
+
+      create data lo_data type handle ls_component-type.
+      assign lo_data->* to <lo_data>.
+
+*--- execute the select
+      select single (ls_entity-column)
+        from (ls_entity-table)
+        into <lo_data>
+        where (l_where_clause).
+
+      if sy-subrc = 0.
+        er_entity-result = <lo_data>.
+      endif.
+      er_entity-table = ls_entity-table.
+      er_entity-column = ls_entity-column.
+      er_entity-where_column = ls_entity-where_column.
+      er_entity-where_value = ls_entity-where_value.
+
+*--- exception handling
+    catch cx_root into lx_root.
+
+      call function 'RS_EXCEPTION_TO_BAPIRET2'
+        exporting
+          i_r_exception = lx_root
+        changing
+          c_t_bapiret2  = lt_return.
+
+      lo_message_container->add_messages_from_bapi(
+        it_bapi_messages = lt_return
+        iv_add_to_response_header = abap_true ).
+
+  endtry.
+
+endmethod.
+ENDCLASS.

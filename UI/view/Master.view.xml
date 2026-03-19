@@ -1,0 +1,172 @@
+<mvc:View
+  controllerName="au.gov.defence.roman.zfss.appr.controller.Master"
+  xmlns="sap.m"
+  xmlns:f="sap.f"
+  xmlns:semantic="sap.f.semantic"
+  xmlns:l="sap.ui.layout"
+  xmlns:mvc="sap.ui.core.mvc">
+  <semantic:SemanticPage
+    id="masterPage"
+    preserveHeaderStateOnScroll="true"
+    toggleHeaderOnTitleClick="false"
+  showFooter="{= ${disableModel>/DisableFlag} !== true &amp;&amp; ${masterView>/isMultiApproval}}">
+    <semantic:headerContent>
+      <Title
+        id="masterPageTitle"
+        text="{masterView>/title}"/>
+    </semantic:headerContent>
+    <semantic:titleHeading>
+      <l:HorizontalLayout>
+        <f:Avatar
+          src="sap-icon://approvals"
+          displaySize="L"/>
+        <l:VerticalLayout class="sapUiSmallMargin">
+          <Title level="H1" titleStyle="H1" text="{i18n>masterMainTitle}"/>
+          <Text text="{userModel>/UserName}"/>
+        </l:VerticalLayout>
+      </l:HorizontalLayout>
+    </semantic:titleHeading>
+    <semantic:closeAction>
+      <semantic:CloseAction press=".onClose"/>
+    </semantic:closeAction>
+    <semantic:titleCustomIconActions>
+      <OverflowToolbarButton icon="sap-icon://refresh" tooltip="Refresh" press=".onRefresh" />
+    </semantic:titleCustomIconActions>
+    <semantic:content>
+      <!-- For client side filtering add this to the items attribute: parameters: {operationMode: 'Client'}}" -->
+      <List
+        id="list"
+        width="auto"
+        class="sapFDynamicPageAlignContent"
+        items="{
+          path: '/Approvals',
+          groupHeaderFactory: '.createGroupHeader'
+        }"
+        busyIndicatorDelay="0"
+        noDataText="{masterView>/noDataText}"
+        mode="{= ${masterView>/isMultiApproval} ? 'MultiSelect' : 'SingleSelectMaster'}"
+        growing="true"
+        growingThreshold="1000"
+        growingScrollToLoad="true"
+        updateFinished=".onUpdateFinished"
+        selectionChange="onSelectionChange"
+        itemPress="onItemPress">
+        <infoToolbar>
+          <Toolbar
+            active="true"
+            id="filterBar"
+            visible="{masterView>/isFilterBarVisible}"
+            press=".onOpenViewSettings">
+            <Title
+              id="filterBarLabel"
+              text="{masterView>/filterBarLabel}"
+              level="H3"/>
+          </Toolbar>
+        </infoToolbar>
+        <headerToolbar>
+          <OverflowToolbar>
+            <CheckBox id="selectAllChk" text="Select All" tooltip="Select All" select="onSelectAllChange" visible="{= ${masterView>/isMultiApproval} ? true : false}"/>
+            <SearchField
+              id="searchField"
+              showRefreshButton="true"
+              tooltip="{i18n>masterSearchTooltip}"
+              search=".onSearch"
+              width="auto"
+              visible="{= ${masterView>/isMultiRoute} ? false : true}">
+              <layoutData>
+                <OverflowToolbarLayoutData
+                  minWidth="150px"
+                  maxWidth="240px"
+                  shrinkable="true"
+                  priority="NeverOverflow"/>
+              </layoutData>
+            </SearchField>
+            <ToolbarSpacer/>
+            <Button
+              id="sortButton"
+              press=".onOpenViewSettings"
+              icon="sap-icon://sort"
+              type="Transparent"/>
+            <Button
+              id="filterButton"
+              press=".onOpenViewSettings"
+              icon="sap-icon://filter"
+              type="Transparent"
+              visible="{= ${masterView>/isMultiRoute} ? false : true}"/>
+            <Button
+              id="groupButton"
+              press=".onOpenViewSettings"
+              icon="sap-icon://group-2"
+              type="Transparent"
+              visible="{= ${masterView>/isMultiRoute} ? false : true}"/>
+          </OverflowToolbar>
+        </headerToolbar>
+        <items>
+          <ObjectListItem
+            type="Navigation"
+            press="onItemPress"
+            title="{ApprovalTypeText}"
+            icon="{=
+                ${ApprovalType} === '1000' ? 'sap-icon://simple-payment'
+                : ${ApprovalType} === '1100' ? 'sap-icon://batch-payments'
+                : ${ApprovalType} === '2000' ? 'sap-icon://my-sales-order'
+                : ${ApprovalType} === '2100' ? 'sap-icon://sales-quote'
+                : ${ApprovalType} === '3000' ? 'sap-icon://documents'
+                : ${ApprovalType} === '4000' ? 'sap-icon://monitor-payments'
+                : ${ApprovalType} === '4100' ? 'sap-icon://capital-projects'
+                : ${ApprovalType} === '4500' ? 'sap-icon://travel-expense'
+                : ''
+               }"
+            number="{parts: [{path: 'Amount'}, {path:'Currency'}], type:'sap.ui.model.type.Currency', formatOptions:{showMeasure: false}}"
+            numberUnit="{Currency}">
+            <ObjectAttribute title="{i18n>masterRequestedByTitle}" text="{RequestedByName}"/>
+            <ObjectAttribute title="{i18n>masterRequestedOnTitle}"  text="{
+              path: 'RequestedOn',
+              type: 'sap.ui.model.type.Date',
+              formatOptions: {
+                pattern:'dd/MM/yyyy',
+                strictParsing:true
+              }
+            }"/>
+            <ObjectAttribute title="{ApprovalIdTitle}" text="{ApprovalKey}"/>
+            <ObjectAttribute title="{i18n>masterBulkNumber}" text="{= ${path: 'BulkreqId', formatter: '.formatter.removeLeadingZeros'}}"
+                visible="{= ${path: 'BulkreqId', formatter: '.formatter.isNotEmpty'}}"/>
+            <firstStatus>
+              <ObjectStatus
+                text="{
+                  parts: [{path: 'IsApproved'}, {path: 'ReadyForApproval'}],
+                  formatter:'.formatter.approvalText'
+                }"
+                state="{
+                  parts: [{path: 'IsApproved'}, {path: 'ReadyForApproval'}],
+                  formatter:'.formatter.approvalState'
+                }"
+              />
+            </firstStatus>
+            <markers>
+              <ObjectMarker visibility="IconOnly" type="{=
+                ${ReadyForApproval} ? 'Flagged' : 'Locked'
+               }"/>
+            </markers>
+          </ObjectListItem>
+        </items>
+      </List>
+    </semantic:content>
+    <semantic:footerMainAction>
+        <semantic:FooterMainAction
+      visible="{= ${masterView>/isMultiApproval} ? true : false}"
+      press="onMultiApprove"
+      text="Approve"
+      tooltip="Approve all selected documents"
+      enabled="{= ${disableModel>/DisableFlag} !== true &amp;&amp; ${masterView>/enableApprove} === true}"/>
+    </semantic:footerMainAction>
+    <semantic:negativeAction>
+        <semantic:NegativeAction
+      visible="{= ${masterView>/isMultiApproval} ? true : false}"
+      press="onMultiReject"
+      text="Reject"
+      tooltip="Reject all selected documents"
+      enabled="{= ${disableModel>/DisableFlag} !== true &amp;&amp; ${masterView>/enableApprove} === true}"/>
+    </semantic:negativeAction>
+  </semantic:SemanticPage>
+</mvc:View>
